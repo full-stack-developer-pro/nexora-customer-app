@@ -924,12 +924,19 @@ export default function ServiceDetailScreen() {
                         <View style={styles.sheetPriceDivider} />
 
                         <View style={styles.sheetPriceRow}>
-                          <Text style={styles.sheetPriceTotalLabel}>Estimated Total</Text>
+                          <Text style={styles.sheetPriceTotalLabel}>
+                            {service.pricingType === 'hourly' ? 'Initial 1-Hour Total' : 'Total Amount'}
+                          </Text>
                           <Text style={styles.sheetPriceTotalVal}>
                             ${bookingTotal.toFixed(2)}
-                            {service.pricingType === 'hourly' ? ' / hr' : ''}
+                            {service.pricingType === 'hourly' ? ' (1st hr)' : ''}
                           </Text>
                         </View>
+                        {service.pricingType === 'hourly' && (
+                          <Text style={{ fontSize: 11, color: '#0369a1', marginTop: 4, fontWeight: '500' }}>
+                            1st hour included • Additional time billed at ${basePriceNum.toFixed(2)}/hr only upon your approval.
+                          </Text>
+                        )}
                       </>
                     );
                   })()}

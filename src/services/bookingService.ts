@@ -31,15 +31,34 @@ export interface BookingTechnician {
   vehicleInfo?: string;
 }
 
+export interface OvertimeCharge {
+  _id: string;
+  hours: number;
+  rate: number;
+  baseAmount: number;
+  commissionRate?: number;
+  platformFee: number;
+  totalAmount: number;
+  note?: string;
+  status: 'pending' | 'paid' | 'declined';
+  stripePaymentIntentId?: string;
+  requestedAt?: string;
+  paidAt?: string;
+}
+
 export interface BookingPricing {
   basePrice: number;
   pricingType: 'fixed' | 'hourly';
   estimatedHours?: number;
+  extraHours?: number;
+  extraCharges?: OvertimeCharge[];
+  commissionRate?: number;
+  commissionMinor?: number;
   dispatchFee: number;
   tax: number;
   total: number;
   paymentMethod: string;
-  paymentStatus: 'paid' | 'pending';
+  paymentStatus: 'paid' | 'pending' | 'paid_out' | 'refunded';
 }
 
 export interface BookingPaymentData {
@@ -311,6 +330,36 @@ export const bookingService = {
       console.warn('Failed to submit rating via server:', err?.message || err);
       throw err;
     }
+  },
+
+  /**
+   * Create Stripe PaymentIntent for an overtime request
+   */
+  createOvertimePaymentIntent: async (bookingId: string, chargeId: string): Promise<any> => {
+    const res: any = await apiClient.post(`/bookings/${bookingId}/overtime/${chargeId}/pay-intent`);
+    return res?.data || res;
+  },
+
+  /**
+   * Confirm overtime payment after Stripe PaymentSheet succeeds
+   */
+  confirmOvertimePayment: async (
+    bookingId: string,
+    chargeId: string,
+    paymentIntentId?: string
+  ): Promise<any> => {
+    const res: any = await apiClient.post(`/bookings/${bookingId}/overtime/${chargeId}/confirm`, {
+      paymentIntentId,
+    });
+    return res?.data || res;
+  },
+
+  /**
+   * Decline an overtime request
+   */
+  declineOvertimeRequest: async (bookingId: string, chargeId: string): Promise<any> => {
+    const res: any = await apiClient.post(`/bookings/${bookingId}/overtime/${chargeId}/decline`);
+    return res?.data || res;
   },
 };
 

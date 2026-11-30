@@ -13,6 +13,7 @@ import {
   Alert,
   Linking,
   ActivityIndicator,
+  DeviceEventEmitter,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -77,11 +78,13 @@ export interface BookingPricing {
   basePrice: number;
   pricingType: 'fixed' | 'hourly';
   estimatedHours?: number;
+  extraHours?: number;
+  extraCharges?: any[];
   dispatchFee: number;
   tax: number;
   total: number;
   paymentMethod: string;
-  paymentStatus: 'paid' | 'pending';
+  paymentStatus: 'paid' | 'pending' | 'paid_out' | 'refunded';
 }
 
 export interface CustomerBooking {
@@ -361,6 +364,8 @@ export default function BookingsScreen() {
 
   useEffect(() => {
     fetchBookings();
+    const sub = DeviceEventEmitter.addListener('refresh_customer_bookings', fetchBookings);
+    return () => sub.remove();
   }, [fetchBookings]);
 
   // Counts
@@ -779,6 +784,51 @@ export default function BookingsScreen() {
                   </View>
                 )}
 
+                {/* Pending Overtime Approval Banner */}
+                {(() => {
+                  const pendingCharge = (item.pricing?.extraCharges || []).find(
+                    (c: any) => c.status === 'pending'
+                  );
+                  if (!pendingCharge) return null;
+                  return (
+                    <TouchableOpacity
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        backgroundColor: '#eff6ff',
+                        borderWidth: 1,
+                        borderColor: '#93c5fd',
+                        borderRadius: 10,
+                        paddingVertical: 10,
+                        paddingHorizontal: 12,
+                        marginTop: 8,
+                      }}
+                      onPress={() =>
+                        DeviceEventEmitter.emit('open_overtime_approval', {
+                          bookingId: item._id,
+                          bookingNumber: item.bookingNumber,
+                          serviceTitle: item.serviceTitle,
+                          providerName: item.technician?.name || 'Service Specialist',
+                          charge: pendingCharge,
+                        })
+                      }
+                      activeOpacity={0.85}
+                    >
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
+                        <Clock size={16} color="#0284c7" />
+                        <Text style={{ fontSize: 12, fontWeight: '700', color: '#0369a1', flex: 1 }}>
+                          Extra Time Requested: +{pendingCharge.hours} hr(s) ($
+                          {Number(pendingCharge.totalAmount).toFixed(2)})
+                        </Text>
+                      </View>
+                      <Text style={{ fontSize: 12, fontWeight: '800', color: '#084e8a' }}>
+                        Review →
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })()}
+
                 {/* Cancellation Reason (For cancelled jobs) */}
                 {item.status === 'cancelled' && (
                   <View style={styles.cancellationBox}>
@@ -901,6 +951,20 @@ export default function BookingsScreen() {
                       </Text>
                     </View>
                   )}
+
+                  {/* Paid Overtime Add-ons */}
+                  {(selectedInvoiceBooking?.pricing?.extraCharges || [])
+                    .filter((c: any) => c.status === 'paid')
+                    .map((chg: any) => (
+                      <View key={chg._id} style={styles.invoiceLine}>
+                        <Text style={styles.invoiceLineLabel}>
+                          Extra Time (+{chg.hours} hr @ ${Number(chg.rate).toFixed(2)}/hr)
+                        </Text>
+                        <Text style={styles.invoiceLineValue}>
+                          +${Number(chg.baseAmount).toFixed(2)}
+                        </Text>
+                      </View>
+                    ))}
 
                   {/* Platform Fee (10% from admin settings) */}
                   <View style={styles.invoiceLine}>

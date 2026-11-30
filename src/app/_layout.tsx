@@ -9,6 +9,7 @@ import Constants, { ExecutionEnvironment } from 'expo-constants';
 import { AuthProvider } from '@/context/AuthContext';
 import { LocationProvider } from '@/context/LocationContext';
 import { LocationPickerModal } from '@/components/common/LocationPickerModal';
+import { OvertimeApprovalModal } from '@/components/common/OvertimeApprovalModal';
 import { NexoraColors } from '@/constants/theme';
 import { NexoraSplashScreen } from '@/components/common/NexoraSplashScreen';
 import { STRIPE_PUBLISHABLE_KEY, STRIPE_MERCHANT_ID } from '@/constants/stripe';
@@ -63,6 +64,9 @@ export default function RootLayout() {
 
           {/* Global Location & Address Picker Sheet */}
           <LocationPickerModal />
+
+          {/* Global Real-Time Overtime Approval & Payment Modal */}
+          <OvertimeApprovalModal />
 
           {isMounted && showSplash && (
             <NexoraSplashScreen onFinish={() => setShowSplash(false)} />
