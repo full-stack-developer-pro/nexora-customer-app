@@ -267,7 +267,7 @@ export default function ProviderPublicProfileScreen() {
             ) : (
               <View style={styles.ratingPill}>
                 <Star size={13} color="#94a3b8" />
-                <Text style={styles.ratingPillNew}>New Pro • Top Rated</Text>
+                <Text style={styles.ratingPillNew}>New Pro</Text>
               </View>
             )}
 
@@ -289,7 +289,7 @@ export default function ProviderPublicProfileScreen() {
                 <CheckCircle2 size={15} color="#0284c7" />
               </View>
               <Text style={styles.metricValue}>
-                {completedJobs > 0 ? `${completedJobs}+` : '150+'}
+                {completedJobs > 0 ? `${completedJobs}+` : '0'}
               </Text>
               <Text style={styles.metricLabel}>Jobs Done</Text>
             </View>
@@ -298,7 +298,7 @@ export default function ProviderPublicProfileScreen() {
               <View style={[styles.metricIconCircle, { backgroundColor: '#fef3c7' }]}>
                 <Star size={14} color="#f59e0b" fill="#f59e0b" />
               </View>
-              <Text style={styles.metricValue}>{ratingScore} ★</Text>
+              <Text style={styles.metricValue}>{ratingScore}</Text>
               <Text style={styles.metricLabel}>Rating</Text>
             </View>
 
