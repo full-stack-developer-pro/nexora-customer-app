@@ -509,30 +509,12 @@ export const marketplaceService = {
         params,
       });
       const data = res?.data;
-      if (Array.isArray(data) && data.length > 0) {
+      if (Array.isArray(data)) {
         return data;
       }
-      // If filtering or searching or proximity querying, return backend array (even if empty) rather than synthetic defaults
-      if (
-        typeof limitOrParams === 'object' &&
-        (limitOrParams.search ||
-          limitOrParams.category ||
-          limitOrParams.pricingType ||
-          limitOrParams.sortBy ||
-          limitOrParams.lat ||
-          limitOrParams.city)
-      ) {
-        return Array.isArray(data) ? data : [];
-      }
-      return DEFAULT_SERVICES;
+      return [];
     } catch {
-      if (
-        typeof limitOrParams === 'object' &&
-        (limitOrParams.search || limitOrParams.category || limitOrParams.lat || limitOrParams.city)
-      ) {
-        return [];
-      }
-      return DEFAULT_SERVICES;
+      return [];
     }
   },
 
@@ -557,18 +539,12 @@ export const marketplaceService = {
         params,
       });
       const data = res?.data;
-      if (Array.isArray(data) && data.length > 0) {
+      if (Array.isArray(data)) {
         return data;
       }
-      if (typeof limitOrParams === 'object' && (limitOrParams.search || limitOrParams.category)) {
-        return Array.isArray(data) ? data : [];
-      }
-      return DEFAULT_PRODUCTS;
+      return [];
     } catch {
-      if (typeof limitOrParams === 'object' && (limitOrParams.search || limitOrParams.category)) {
-        return [];
-      }
-      return DEFAULT_PRODUCTS;
+      return [];
     }
   },
 
