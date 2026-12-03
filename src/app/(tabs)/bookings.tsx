@@ -38,10 +38,13 @@ import {
   Zap,
   Info,
   Car,
+  ShoppingCart,
+  Package,
 } from 'lucide-react-native';
 import { NexoraColors, Radius, Shadows } from '@/constants/theme';
 import { NexoraLogo } from '@/components/common/NexoraLogo';
 import { bookingService } from '@/services/bookingService';
+import { useCart } from '@/context/CartContext';
 
 // Status types
 export type BookingStatus =
@@ -332,6 +335,7 @@ const INITIAL_BOOKINGS: CustomerBooking[] = [
 export default function BookingsScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const { cartCount } = useCart();
 
   const [activeTab, setActiveTab] = useState<BookingTab>('active');
   const [bookings, setBookings] = useState<CustomerBooking[]>(INITIAL_BOOKINGS);
@@ -542,7 +546,40 @@ export default function BookingsScreen() {
             <Text style={styles.screenTitle}>My Bookings</Text>
             <Text style={styles.screenSubtitle}>Active dispatches & service history</Text>
           </View>
-          <NexoraLogo size="sm" subtitle="" inverted={true} />
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <TouchableOpacity
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 5,
+                backgroundColor: 'rgba(255,255,255,0.14)',
+                paddingVertical: 6,
+                paddingHorizontal: 10,
+                borderRadius: 10,
+              }}
+              onPress={() => router.push('/orders')}
+            >
+              <Package size={14} color="#38bdf8" />
+              <Text style={{ fontSize: 11, fontWeight: '700', color: '#ffffff' }}>Orders</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 4,
+                backgroundColor: 'rgba(255,255,255,0.14)',
+                paddingVertical: 6,
+                paddingHorizontal: 10,
+                borderRadius: 10,
+              }}
+              onPress={() => router.push('/cart')}
+            >
+              <ShoppingCart size={14} color="#ffffff" />
+              {cartCount > 0 && (
+                <Text style={{ fontSize: 11, fontWeight: '800', color: '#38bdf8' }}>{cartCount}</Text>
+              )}
+            </TouchableOpacity>
+          </View>
         </View>
 
         {/* Segmented Tab Switcher (Active vs Completed vs Cancelled) */}

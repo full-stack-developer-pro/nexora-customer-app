@@ -8,6 +8,7 @@ import { StripeProvider } from '@stripe/stripe-react-native';
 import Constants, { ExecutionEnvironment } from 'expo-constants';
 import { AuthProvider } from '@/context/AuthContext';
 import { LocationProvider } from '@/context/LocationContext';
+import { CartProvider } from '@/context/CartContext';
 import { LocationPickerModal } from '@/components/common/LocationPickerModal';
 import { OvertimeApprovalModal } from '@/components/common/OvertimeApprovalModal';
 import { NexoraColors } from '@/constants/theme';
@@ -45,7 +46,8 @@ export default function RootLayout() {
   const AppContent = (
     <AuthProvider>
       <LocationProvider>
-        <StatusBar style="light" />
+        <CartProvider>
+          <StatusBar style="light" />
         <View style={{ flex: 1, backgroundColor: NexoraColors.midnightDark }}>
           <Stack
             screenOptions={{
@@ -60,6 +62,8 @@ export default function RootLayout() {
             <Stack.Screen name="service/[id]" options={{ headerShown: false }} />
             <Stack.Screen name="product/[id]" options={{ headerShown: false }} />
             <Stack.Screen name="provider/[id]" options={{ headerShown: false }} />
+            <Stack.Screen name="cart" options={{ headerShown: false }} />
+            <Stack.Screen name="orders" options={{ headerShown: false }} />
           </Stack>
 
           {/* Global Location & Address Picker Sheet */}
@@ -72,6 +76,7 @@ export default function RootLayout() {
             <NexoraSplashScreen onFinish={() => setShowSplash(false)} />
           )}
         </View>
+        </CartProvider>
       </LocationProvider>
     </AuthProvider>
   );

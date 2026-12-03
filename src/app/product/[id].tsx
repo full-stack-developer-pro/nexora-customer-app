@@ -40,6 +40,7 @@ import {
   ImageItem,
 } from '@/services/marketplaceService';
 import { CustomerProductDetailSkeleton } from '@/components/common/NexoraShimmer';
+import { useCart } from '@/context/CartContext';
 
 const { width } = Dimensions.get('window');
 const CAROUSEL_HEIGHT = Math.min(width * 0.85, 340);
@@ -61,6 +62,7 @@ export default function ProductDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { addToCart, cartCount } = useCart();
 
   const [product, setProduct] = useState<MarketplaceProduct | null>(null);
   const [loading, setLoading] = useState(true);
@@ -630,7 +632,10 @@ export default function ProductDetailScreen() {
             styles.addToCartPrimaryBtn,
             isOutOfStock && styles.addToCartDisabledBtn,
           ]}
-          onPress={() => setPurchaseModalVisible(true)}
+          onPress={() => {
+            addToCart(product, quantity);
+            setPurchaseModalVisible(true);
+          }}
           disabled={isOutOfStock}
           activeOpacity={0.88}
         >
@@ -641,7 +646,7 @@ export default function ProductDetailScreen() {
         </TouchableOpacity>
       </View>
 
-      {/* Product Purchase Phase Informational Modal */}
+      {/* Added to Cart Confirmation Modal */}
       <Modal
         visible={purchaseModalVisible}
         transparent
@@ -658,29 +663,28 @@ export default function ProductDetailScreen() {
                   <ShoppingCart size={28} color="#084e8a" />
                 </View>
 
-                <Text style={styles.modalTitle}>Multi-Vendor Checkout</Text>
+                <Text style={styles.modalTitle}>Added to Cart!</Text>
                 <Text style={styles.modalSubtitle}>
-                  "{product.name}" (Qty: {quantity}) by {sellerName}.
+                  &ldquo;{product.name}&rdquo; (Qty: {quantity}) by {sellerName}.
                 </Text>
 
                 <View style={styles.modalNoticeBox}>
-                  <RotateCcw size={16} color="#084e8a" style={{ marginTop: 2 }} />
+                  <ShieldCheck size={16} color="#059669" style={{ marginTop: 2 }} />
                   <Text style={styles.modalNoticeText}>
-                    Multi-vendor shopping carts, local pickup scheduling, and Stripe payment processing are launching in the dedicated Purchase phase! You can add this item to your wishlist now.
+                    You now have {cartCount} item{cartCount === 1 ? '' : 's'} in your cart. Proceed to checkout with Stripe or continue browsing.
                   </Text>
                 </View>
 
                 <TouchableOpacity
                   style={styles.modalSaveBtn}
                   onPress={() => {
-                    setIsSaved(true);
                     setPurchaseModalVisible(false);
-                    Alert.alert('Saved', 'Product added to your wishlist.');
+                    router.push('/cart');
                   }}
                   activeOpacity={0.85}
                 >
-                  <Heart size={16} color="#ffffff" fill="#ffffff" style={{ marginRight: 6 }} />
-                  <Text style={styles.modalSaveBtnText}>Save to Wishlist</Text>
+                  <ShoppingCart size={16} color="#ffffff" style={{ marginRight: 6 }} />
+                  <Text style={styles.modalSaveBtnText}>View Cart &amp; Checkout</Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity
