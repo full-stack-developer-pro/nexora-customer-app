@@ -37,7 +37,6 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="orders"
         options={{
-          href: null,
           title: 'Orders',
         }}
       />
