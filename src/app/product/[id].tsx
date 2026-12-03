@@ -83,40 +83,7 @@ export default function ProductDetailScreen() {
           if (data) {
             setProduct(data);
           } else {
-            setProduct({
-              _id: id,
-              name: 'Heavy-Duty 20V Max Cordless Brushless Hammer Drill Kit',
-              slug: 'cordless-brushless-hammer-drill-kit',
-              description:
-                'Professional high-torque brushless hammer drill with 2-speed transmission, 20V lithium-ion battery, rapid smart charger, and heavy-duty contractor storage bag. Built for concrete, masonry, and heavy structural timber fastening with maximum endurance.',
-              price: 149.99,
-              compareAtPrice: 199.99,
-              condition: 'new',
-              stock: 18,
-              sku: 'NX-DRL-20V',
-              images: FALLBACK_PRODUCT_GALLERY,
-              category: {
-                name: 'Power Tools & Equipment',
-                slug: 'power-tools-equipment',
-                iconName: 'Hammer',
-              },
-              seller: {
-                _id: 'seller_1',
-                businessName: 'Austin Pro Hardware Supply Co.',
-                name: 'David Keller',
-                city: 'Austin, TX',
-                rating: 4.95,
-                reviewsCount: 84,
-              },
-              fulfillment: {
-                pickup: true,
-                localDelivery: true,
-                shipping: true,
-                deliveryFee: 0,
-              },
-              rating: 4.9,
-              reviewsCount: 38,
-            });
+            setProduct(null);
           }
         }
       } catch (err) {
@@ -327,7 +294,7 @@ export default function ProductDetailScreen() {
 
           {/* Real Rating Badge */}
           <View style={styles.ratingBadgeRow}>
-            {reviewsCount > 0 ? (
+            {reviewsCount > 0 && Number(ratingScore) > 0 ? (
               <View style={styles.ratingPill}>
                 <Star size={13} color="#f59e0b" fill="#f59e0b" />
                 <Text style={styles.ratingScore}>{Number(ratingScore).toFixed(1)}</Text>

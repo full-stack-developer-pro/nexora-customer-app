@@ -959,9 +959,11 @@ export default function BookingsScreen() {
                       {item.technician.trade} • {item.technician.vehicleInfo || 'Service Pro'}
                     </Text>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, marginTop: 2 }}>
-                      <Star size={11} color="#f59e0b" fill="#f59e0b" />
+                      <Star size={11} color="#f59e0b" fill={Number(item.technician.rating || 0) > 0 ? '#f59e0b' : 'transparent'} />
                       <Text style={styles.techRating}>
-                        {item.technician.rating.toFixed(1)} ({item.technician.completedJobs} jobs)
+                        {Number(item.technician.rating || 0) > 0
+                          ? `${Number(item.technician.rating).toFixed(1)} (${item.technician.completedJobs} jobs)`
+                          : `New (${item.technician.completedJobs || 0} jobs)`}
                       </Text>
                     </View>
                   </View>

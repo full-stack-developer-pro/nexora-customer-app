@@ -89,9 +89,12 @@ export default function ProviderPublicProfileScreen() {
   const handleShare = async () => {
     if (!provider) return;
     try {
+      const ratingLabel = Number(provider.rating || 0) > 0 && Number(provider.reviewsCount || 0) > 0
+        ? ` with ${Number(provider.rating).toFixed(1)} rating.`
+        : '.';
       await Share.share({
         title: provider.businessName,
-        message: `Check out ${provider.businessName} on Nexora Marketplace: Verified ${provider.trade || 'Trade Pro'} with ${provider.rating.toFixed(1)} rating.`,
+        message: `Check out ${provider.businessName} on Nexora Marketplace: Verified ${provider.trade || 'Trade Pro'}${ratingLabel}`,
       });
     } catch {
       // Ignore cancellation
@@ -258,7 +261,7 @@ export default function ProviderPublicProfileScreen() {
 
           {/* Badges Row with auto wrap & clean gaps */}
           <View style={styles.badgeWrapRow}>
-            {reviewCount > 0 ? (
+            {reviewCount > 0 && Number(provider.rating || 0) > 0 ? (
               <View style={styles.ratingPill}>
                 <Star size={13} color="#f59e0b" fill="#f59e0b" />
                 <Text style={styles.ratingPillScore}>{ratingScore}</Text>

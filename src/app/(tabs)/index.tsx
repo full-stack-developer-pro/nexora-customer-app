@@ -661,8 +661,8 @@ export default function CustomerHomeScreen() {
                           <CheckCircle2 size={12} color="#059669" />
                         </View>
                         <View style={styles.ratingRow}>
-                          <Star size={12} color="#f59e0b" fill={reviewCountVal > 0 ? '#f59e0b' : 'transparent'} />
-                          {reviewCountVal > 0 ? (
+                          <Star size={12} color="#f59e0b" fill={reviewCountVal > 0 && ratingVal > 0 ? '#f59e0b' : 'transparent'} />
+                          {reviewCountVal > 0 && ratingVal > 0 ? (
                             <>
                               <Text style={styles.ratingText}>
                                 {Number(ratingVal).toFixed(1)}

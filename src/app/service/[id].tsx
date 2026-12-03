@@ -466,7 +466,7 @@ export default function ServiceDetailScreen() {
 
           {/* Rating, Reviews & Badge Row */}
           <View style={styles.ratingBadgeRow}>
-            {reviewCount > 0 ? (
+            {reviewCount > 0 && ratingVal > 0 ? (
               <View style={styles.ratingPill}>
                 <Star size={13} color="#f59e0b" fill="#f59e0b" />
                 <Text style={styles.ratingScore}>{Number(ratingVal).toFixed(1)}</Text>

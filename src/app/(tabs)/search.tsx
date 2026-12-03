@@ -726,8 +726,8 @@ export default function BrowseScreen() {
                 <ShieldCheck size={13} color="#059669" />
               </View>
               <View style={styles.ratingRow}>
-                <Star size={12} color="#f59e0b" fill={reviewCountVal > 0 ? '#f59e0b' : 'transparent'} />
-                {reviewCountVal > 0 ? (
+                <Star size={12} color="#f59e0b" fill={reviewCountVal > 0 && ratingVal > 0 ? '#f59e0b' : 'transparent'} />
+                {reviewCountVal > 0 && ratingVal > 0 ? (
                   <>
                     <Text style={styles.ratingNumber}>{ratingVal.toFixed(1)}</Text>
                     <Text style={styles.reviewCount}>({reviewCountVal} reviews)</Text>
