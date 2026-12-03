@@ -9,6 +9,8 @@ import {
   RefreshControl,
   Alert,
   TextInput,
+  Modal,
+  ActivityIndicator,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -28,8 +30,10 @@ import {
   CreditCard,
   Search,
   X,
+  Star,
 } from 'lucide-react-native';
 import orderService, { ProductOrder } from '@/services/orderService';
+import reviewService from '@/services/reviewService';
 import { API_BASE_URL } from '@/services/api';
 import { useCart } from '@/context/CartContext';
 import { CustomerBookingCardSkeleton } from '@/components/common/NexoraShimmer';
@@ -63,6 +67,27 @@ export default function CustomerOrdersScreen() {
   const [payingOrderId, setPayingOrderId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'unpaid' | 'active' | 'delivered' | 'cancelled'>('all');
+  const [ratingOrder, setRatingOrder] = useState<ProductOrder | null>(null);
+  const [reviewStars, setReviewStars] = useState(5);
+  const [reviewComment, setReviewComment] = useState('');
+  const [submittingReview, setSubmittingReview] = useState(false);
+
+  const handleSubmitOrderReview = async () => {
+    if (!ratingOrder) return;
+    setSubmittingReview(true);
+    try {
+      await reviewService.rateOrder(ratingOrder._id, reviewStars, reviewComment.trim());
+      Alert.alert('Thank You!', 'Your product & merchant review has been published.');
+      setRatingOrder(null);
+      setReviewComment('');
+      setReviewStars(5);
+      await fetchOrders();
+    } catch (err: any) {
+      Alert.alert('Review Failed', err?.message || 'Unable to submit review.');
+    } finally {
+      setSubmittingReview(false);
+    }
+  };
 
   const filteredOrders = React.useMemo(() => {
     return orders.filter((o) => {
@@ -381,11 +406,137 @@ export default function CustomerOrdersScreen() {
                     Total: ${Number(order.pricing.total).toFixed(2)}
                   </Text>
                 </View>
+
+                {order.status === 'delivered' && (
+                  <TouchableOpacity
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: 6,
+                      paddingVertical: 9,
+                      borderRadius: 10,
+                      backgroundColor: (order as any).ratingGiven ? '#fffbeb' : '#eff6ff',
+                      borderWidth: 1,
+                      borderColor: (order as any).ratingGiven ? '#fde68a' : '#bfdbfe',
+                    }}
+                    onPress={() => {
+                      setRatingOrder(order);
+                      setReviewStars((order as any).ratingGiven || 5);
+                      setReviewComment((order as any).reviewComment || '');
+                    }}
+                  >
+                    <Star
+                      size={14}
+                      color={(order as any).ratingGiven ? '#f59e0b' : '#084e8a'}
+                      fill={(order as any).ratingGiven ? '#f59e0b' : 'transparent'}
+                    />
+                    <Text
+                      style={{
+                        fontSize: 12,
+                        fontWeight: '700',
+                        color: (order as any).ratingGiven ? '#b45309' : '#084e8a',
+                      }}
+                    >
+                      {(order as any).ratingGiven
+                        ? `Rated ${(order as any).ratingGiven}.0 ★ • Edit Review`
+                        : 'Rate Order & Seller'}
+                    </Text>
+                  </TouchableOpacity>
+                )}
               </View>
             );
           })
         )}
       </ScrollView>
+
+      {/* Rate Order Modal */}
+      <Modal
+        visible={Boolean(ratingOrder)}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setRatingOrder(null)}
+      >
+        <View
+          style={{
+            flex: 1,
+            backgroundColor: 'rgba(4,20,39,0.6)',
+            justifyContent: 'center',
+            alignItems: 'center',
+            padding: 20,
+          }}
+        >
+          <View
+            style={{
+              width: '100%',
+              maxWidth: 400,
+              backgroundColor: '#ffffff',
+              borderRadius: 20,
+              padding: 20,
+              gap: 14,
+            }}
+          >
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+              <Text style={{ fontSize: 17, fontWeight: '800', color: '#0f172a' }}>
+                Rate Order #{ratingOrder?.orderNumber}
+              </Text>
+              <TouchableOpacity onPress={() => setRatingOrder(null)}>
+                <X size={20} color="#64748b" />
+              </TouchableOpacity>
+            </View>
+
+            <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 10, paddingVertical: 6 }}>
+              {[1, 2, 3, 4, 5].map((s) => (
+                <TouchableOpacity key={s} onPress={() => setReviewStars(s)}>
+                  <Star
+                    size={32}
+                    color={s <= reviewStars ? '#f59e0b' : '#cbd5e1'}
+                    fill={s <= reviewStars ? '#f59e0b' : 'transparent'}
+                  />
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            <TextInput
+              style={{
+                backgroundColor: '#f8fafc',
+                borderWidth: 1,
+                borderColor: '#cbd5e1',
+                borderRadius: 12,
+                padding: 12,
+                minHeight: 80,
+                textAlignVertical: 'top',
+                fontSize: 13,
+                color: '#0f172a',
+              }}
+              placeholder="Share feedback on product quality, packaging, and delivery..."
+              placeholderTextColor="#94a3b8"
+              value={reviewComment}
+              onChangeText={setReviewComment}
+              multiline
+            />
+
+            <TouchableOpacity
+              style={{
+                backgroundColor: NexoraColors.primary,
+                paddingVertical: 13,
+                borderRadius: 12,
+                alignItems: 'center',
+              }}
+              disabled={submittingReview}
+              onPress={handleSubmitOrderReview}
+            >
+              {submittingReview ? (
+                <ActivityIndicator color="#ffffff" size="small" />
+              ) : (
+                <Text style={{ color: '#ffffff', fontSize: 14, fontWeight: '700' }}>
+                  Submit Review
+                </Text>
+              )}
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }

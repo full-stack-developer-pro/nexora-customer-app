@@ -40,6 +40,7 @@ import {
   ImageItem,
 } from '@/services/marketplaceService';
 import { CustomerProductDetailSkeleton } from '@/components/common/NexoraShimmer';
+import { ReviewsSection } from '@/components/common/ReviewsSection';
 import { useCart } from '@/context/CartContext';
 
 const { width } = Dimensions.get('window');
@@ -586,6 +587,10 @@ export default function ProductDetailScreen() {
               <ChevronRight size={13} color="#0369a1" />
             </TouchableOpacity>
           </View>
+        </View>
+
+        <View style={{ paddingHorizontal: 16 }}>
+          <ReviewsSection targetType="product" targetId={product._id} />
         </View>
       </ScrollView>
 

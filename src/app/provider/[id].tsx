@@ -39,6 +39,7 @@ import {
   ServiceOffering,
 } from '@/services/marketplaceService';
 import { CustomerProviderDetailSkeleton } from '@/components/common/NexoraShimmer';
+import { ReviewsSection } from '@/components/common/ReviewsSection';
 
 
 export default function ProviderPublicProfileScreen() {
@@ -158,8 +159,8 @@ export default function ProviderPublicProfileScreen() {
   }
 
   const avatarUrl = provider.avatar || provider.profileImage;
-  const ratingScore = Number(provider.rating || 5.0).toFixed(1);
   const reviewCount = Number(provider.reviewsCount || 0);
+  const ratingScore = reviewCount > 0 ? Number(provider.rating || 0).toFixed(1) : 'New';
   const completedJobs = Number(provider.completedJobs || 0);
   const expYears = provider.experienceYears || 5;
   const city = provider.address?.city || provider.city || 'Austin';
@@ -501,6 +502,10 @@ export default function ProviderPublicProfileScreen() {
                 : 'This specialist maintains an excellent on-time record and holds all required trade verifications.'}
             </Text>
           </View>
+          <ReviewsSection
+            targetType="provider"
+            targetId={String((provider as any).userId || provider._id)}
+          />
         </View>
       </ScrollView>
 

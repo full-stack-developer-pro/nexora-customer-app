@@ -663,8 +663,8 @@ export default function BrowseScreen() {
         : item.pricingType === 'custom_quote'
           ? 'Custom Quote'
           : `$${item.price} Fixed`;
-    const ratingVal = (item as any).ratings?.average || item.provider?.rating || 4.9;
-    const reviewCountVal = (item as any).ratings?.count || item.provider?.reviewCount || 18;
+    const ratingVal = Number((item as any).ratings?.average || item.provider?.rating || 0);
+    const reviewCountVal = Number((item as any).ratings?.count || item.provider?.reviewCount || 0);
     const providerName = item.provider?.businessName || item.provider?.name || 'Austin Master Pro LLC';
 
     return (
@@ -726,9 +726,15 @@ export default function BrowseScreen() {
                 <ShieldCheck size={13} color="#059669" />
               </View>
               <View style={styles.ratingRow}>
-                <Star size={12} color="#f59e0b" fill="#f59e0b" />
-                <Text style={styles.ratingNumber}>{ratingVal.toFixed(1)}</Text>
-                <Text style={styles.reviewCount}>({reviewCountVal} reviews)</Text>
+                <Star size={12} color="#f59e0b" fill={reviewCountVal > 0 ? '#f59e0b' : 'transparent'} />
+                {reviewCountVal > 0 ? (
+                  <>
+                    <Text style={styles.ratingNumber}>{ratingVal.toFixed(1)}</Text>
+                    <Text style={styles.reviewCount}>({reviewCountVal} reviews)</Text>
+                  </>
+                ) : (
+                  <Text style={styles.reviewCount}>New</Text>
+                )}
                 {item.distanceLabel && item.distanceLabel.includes('•') ? (
                   <Text style={styles.inlineEtaBadge} numberOfLines={1}>
                     • {item.distanceLabel.split('•')[1].trim()}

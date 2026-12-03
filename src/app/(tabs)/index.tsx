@@ -600,8 +600,8 @@ export default function CustomerHomeScreen() {
                     : `$${service.price} Fixed`;
 
               const primaryImgUrl = getImageUrl(service.images?.[0]);
-              const ratingVal = (service as any).ratings?.average || service.provider?.rating || 4.9;
-              const reviewCountVal = (service as any).ratings?.count || service.provider?.reviewCount || 18;
+              const ratingVal = Number((service as any).ratings?.average || service.provider?.rating || 0);
+              const reviewCountVal = Number((service as any).ratings?.count || service.provider?.reviewCount || 0);
 
               return (
                 <TouchableOpacity
@@ -661,11 +661,17 @@ export default function CustomerHomeScreen() {
                           <CheckCircle2 size={12} color="#059669" />
                         </View>
                         <View style={styles.ratingRow}>
-                          <Star size={12} color="#f59e0b" fill="#f59e0b" />
-                          <Text style={styles.ratingText}>
-                            {Number(ratingVal).toFixed(1)}
-                          </Text>
-                          <Text style={styles.reviewsCountText}>({reviewCountVal} reviews)</Text>
+                          <Star size={12} color="#f59e0b" fill={reviewCountVal > 0 ? '#f59e0b' : 'transparent'} />
+                          {reviewCountVal > 0 ? (
+                            <>
+                              <Text style={styles.ratingText}>
+                                {Number(ratingVal).toFixed(1)}
+                              </Text>
+                              <Text style={styles.reviewsCountText}>({reviewCountVal} reviews)</Text>
+                            </>
+                          ) : (
+                            <Text style={styles.reviewsCountText}>New</Text>
+                          )}
                         </View>
                       </View>
 
@@ -760,8 +766,10 @@ export default function CustomerHomeScreen() {
                       </View>
 
                       <View style={styles.proRatingPill}>
-                        <Star size={11} color="#f59e0b" fill="#f59e0b" />
-                        <Text style={styles.proRatingPillText}>{pro.rating ? pro.rating.toFixed(1) : '5.0'}</Text>
+                        <Star size={11} color="#f59e0b" fill={pro.rating && pro.rating > 0 ? '#f59e0b' : 'transparent'} />
+                        <Text style={styles.proRatingPillText}>
+                          {pro.rating && pro.rating > 0 ? pro.rating.toFixed(1) : 'New'}
+                        </Text>
                       </View>
                     </View>
 

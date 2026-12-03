@@ -49,6 +49,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useStripe } from '@stripe/stripe-react-native';
 import Constants, { ExecutionEnvironment } from 'expo-constants';
 import { CustomerServiceDetailSkeleton } from '@/components/common/NexoraShimmer';
+import { ReviewsSection } from '@/components/common/ReviewsSection';
 
 const isExpoGo = Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
 
@@ -353,8 +354,8 @@ export default function ServiceDetailScreen() {
 
   const providerName =
     service.provider?.businessName || service.provider?.name || 'Nexora Certified Specialist';
-  const ratingVal = service.provider?.rating || 0;
-  const reviewCount = service.provider?.reviewCount || 0;
+  const ratingVal = Number((service as any).ratings?.average || service.provider?.rating || 0);
+  const reviewCount = Number((service as any).ratings?.count || service.provider?.reviewCount || 0);
 
   // Real packages defined by the provider in backend (NO artificial inflated duplicate pricing)
   const packagesList =
@@ -672,6 +673,8 @@ export default function ServiceDetailScreen() {
               </View>
             </View>
           </View>
+
+          <ReviewsSection targetType="service" targetId={service._id} />
         </View>
       </ScrollView>
 
