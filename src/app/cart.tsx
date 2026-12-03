@@ -157,7 +157,14 @@ export default function CartScreen() {
 
       const presentRes = await stripe.presentPaymentSheet();
       if (presentRes.error) {
-        if (presentRes.error.code !== 'Canceled') {
+        if (presentRes.error.code === 'Canceled') {
+          clearCart();
+          Alert.alert(
+            'Payment Pending',
+            `Your order (${initData.orders.map((o) => o.orderNumber).join(', ')}) was saved as Pending Payment. Complete payment anytime from My Orders.`,
+            [{ text: 'Go to My Orders', onPress: () => router.replace('/orders') }]
+          );
+        } else {
           Alert.alert('Payment Failed', presentRes.error.message);
         }
         setCheckingOut(false);
@@ -181,15 +188,17 @@ export default function CartScreen() {
   };
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top }]}>
-      <StatusBar style="dark" />
-      {/* Header */}
-      <View style={styles.header}>
+    <View style={styles.container}>
+      <StatusBar style="light" />
+      {/* Midnight Dark Header (Matches App Theme) */}
+      <View style={[styles.header, { paddingTop: Math.max(insets.top, 24) + 12 }]}>
         <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
-          <ArrowLeft size={20} color="#0f172a" />
+          <ArrowLeft size={20} color="#ffffff" />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Shopping Cart</Text>
-        <View style={{ width: 38 }} />
+        <View style={{ flex: 1, marginLeft: 12 }}>
+          <Text style={styles.headerTitle}>Shopping Cart</Text>
+          <Text style={styles.headerSub}>Multi-seller checkout &amp; fulfillment</Text>
+        </View>
       </View>
 
       {items.length === 0 ? (
@@ -411,22 +420,22 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
     paddingHorizontal: 16,
-    paddingVertical: 12,
-    backgroundColor: '#ffffff',
-    borderBottomWidth: 1,
-    borderBottomColor: '#e2e8f0',
+    paddingBottom: 18,
+    backgroundColor: NexoraColors.midnightDark,
+    borderBottomLeftRadius: 24,
+    borderBottomRightRadius: 24,
   },
   backBtn: {
     width: 38,
     height: 38,
     borderRadius: 12,
-    backgroundColor: '#f1f5f9',
+    backgroundColor: 'rgba(255,255,255,0.14)',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  headerTitle: { fontSize: 17, fontWeight: '800', color: '#0f172a' },
+  headerTitle: { fontSize: 19, fontWeight: '800', color: '#ffffff' },
+  headerSub: { fontSize: 12, color: '#cbd5e1', marginTop: 2 },
   emptyContainer: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32, gap: 12 },
   emptyIconBox: {
     width: 72,

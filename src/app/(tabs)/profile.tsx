@@ -41,11 +41,13 @@ import {
   Edit3,
   X,
   Crosshair,
+  ShoppingCart,
 } from 'lucide-react-native';
 import { NexoraColors, Radius, Shadows } from '@/constants/theme';
 import { NexoraSwitch } from '@/components/common/NexoraSwitch';
 import { useAuth } from '@/context/AuthContext';
 import { useLocation, CustomerLocation } from '@/context/LocationContext';
+import { useCart } from '@/context/CartContext';
 
 export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
@@ -58,6 +60,7 @@ export default function ProfileScreen() {
     deleteAddress,
     openLocationModal,
   } = useLocation();
+  const { cartCount } = useCart();
 
   const [refreshing, setRefreshing] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
@@ -300,7 +303,43 @@ export default function ProfileScreen() {
             </View>
             <View style={{ flex: 1, marginLeft: 12 }}>
               <Text style={styles.menuLabel}>Service Bookings</Text>
-              <Text style={styles.menuSubLabel}>Track technician dispatches & active jobs</Text>
+              <Text style={styles.menuSubLabel}>Track technician dispatches &amp; active jobs</Text>
+            </View>
+            <ChevronRight size={18} color="#94a3b8" />
+          </TouchableOpacity>
+
+          <View style={styles.menuDivider} />
+
+          <TouchableOpacity
+            style={styles.menuRow}
+            onPress={() => router.push('/orders')}
+            activeOpacity={0.7}
+          >
+            <View style={[styles.menuIconBox, { backgroundColor: '#ecfdf5' }]}>
+              <Package size={18} color="#059669" />
+            </View>
+            <View style={{ flex: 1, marginLeft: 12 }}>
+              <Text style={styles.menuLabel}>My Product Orders</Text>
+              <Text style={styles.menuSubLabel}>Track storefront purchases &amp; deliveries</Text>
+            </View>
+            <ChevronRight size={18} color="#94a3b8" />
+          </TouchableOpacity>
+
+          <View style={styles.menuDivider} />
+
+          <TouchableOpacity
+            style={styles.menuRow}
+            onPress={() => router.push('/cart')}
+            activeOpacity={0.7}
+          >
+            <View style={[styles.menuIconBox, { backgroundColor: '#eff6ff' }]}>
+              <ShoppingCart size={18} color="#0284c7" />
+            </View>
+            <View style={{ flex: 1, marginLeft: 12 }}>
+              <Text style={styles.menuLabel}>
+                Shopping Cart{cartCount > 0 ? ` (${cartCount})` : ''}
+              </Text>
+              <Text style={styles.menuSubLabel}>Review items &amp; checkout with Stripe</Text>
             </View>
             <ChevronRight size={18} color="#94a3b8" />
           </TouchableOpacity>
@@ -317,12 +356,12 @@ export default function ProfileScreen() {
             }
             activeOpacity={0.7}
           >
-            <View style={[styles.menuIconBox, { backgroundColor: '#ecfdf5' }]}>
-              <Package size={18} color="#059669" />
+            <View style={[styles.menuIconBox, { backgroundColor: '#f0f9ff' }]}>
+              <Package size={18} color="#084e8a" />
             </View>
             <View style={{ flex: 1, marginLeft: 12 }}>
-              <Text style={styles.menuLabel}>Hardware & Supplies Catalog</Text>
-              <Text style={styles.menuSubLabel}>Browse materials, parts & pro gear</Text>
+              <Text style={styles.menuLabel}>Hardware &amp; Supplies Catalog</Text>
+              <Text style={styles.menuSubLabel}>Browse materials, parts &amp; pro gear</Text>
             </View>
             <ChevronRight size={18} color="#94a3b8" />
           </TouchableOpacity>

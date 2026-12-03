@@ -7,11 +7,12 @@ import {
   TouchableOpacity,
   Image,
   RefreshControl,
-  ActivityIndicator,
+  Alert,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
+import Constants, { ExecutionEnvironment } from 'expo-constants';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { io, Socket } from 'socket.io-client';
 import {
@@ -22,17 +23,41 @@ import {
   CheckCircle2,
   Clock,
   XCircle,
+  ShoppingCart,
+  CreditCard,
 } from 'lucide-react-native';
 import orderService, { ProductOrder } from '@/services/orderService';
 import { API_BASE_URL } from '@/services/api';
+import { useCart } from '@/context/CartContext';
+import { CustomerBookingCardSkeleton } from '@/components/common/NexoraShimmer';
 import { NexoraColors, Radius, Shadows } from '@/constants/theme';
+
+const isExpoGo = Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
+
+let useStripeSafe: any = () => ({
+  initPaymentSheet: async () => ({ error: { message: 'Stripe requires a native build.' } }),
+  presentPaymentSheet: async () => ({ error: { message: 'Stripe requires a native build.' } }),
+});
+
+if (!isExpoGo) {
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    useStripeSafe = require('@stripe/stripe-react-native').useStripe;
+  } catch {
+    // Fallback
+  }
+}
 
 export default function CustomerOrdersScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const stripe = useStripeSafe();
+  const { cartCount } = useCart();
+
   const [orders, setOrders] = useState<ProductOrder[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [payingOrderId, setPayingOrderId] = useState<string | null>(null);
 
   const fetchOrders = useCallback(async () => {
     try {
@@ -49,7 +74,6 @@ export default function CustomerOrdersScreen() {
     fetchOrders();
   }, [fetchOrders]);
 
-  // Real-time Socket.IO status updates
   useEffect(() => {
     let socket: Socket | null = null;
     let isMounted = true;
@@ -79,116 +103,216 @@ export default function CustomerOrdersScreen() {
     setRefreshing(false);
   };
 
-  const getStatusStyle = (status: ProductOrder['status']) => {
-    switch (status) {
+  const handleRetryOrderPayment = async (order: ProductOrder) => {
+    setPayingOrderId(order._id);
+    try {
+      const res = await orderService.retryOrderPayment(order._id);
+
+      if (isExpoGo) {
+        Alert.alert(
+          'Native Build Required',
+          'Stripe PaymentSheet requires a native APK/Dev build to complete payment.'
+        );
+        return;
+      }
+
+      const initRes = await stripe.initPaymentSheet({
+        merchantDisplayName: 'Nexora Marketplace',
+        paymentIntentClientSecret: res.clientSecret,
+      });
+      if (initRes.error) {
+        Alert.alert('Payment Setup Error', initRes.error.message);
+        return;
+      }
+
+      const presentRes = await stripe.presentPaymentSheet();
+      if (presentRes.error) {
+        if (presentRes.error.code !== 'Canceled') {
+          Alert.alert('Payment Failed', presentRes.error.message);
+        }
+        return;
+      }
+
+      await orderService.confirmOrderPayment(res.paymentIntentId, [order._id]);
+      Alert.alert(
+        'Order Paid & Confirmed!',
+        `Order ${order.orderNumber} has been dispatched to the seller.`
+      );
+      await fetchOrders();
+    } catch (err: any) {
+      Alert.alert('Payment Error', err?.message || 'Unable to process payment.');
+    } finally {
+      setPayingOrderId(null);
+    }
+  };
+
+  const getStatusStyle = (order: ProductOrder) => {
+    if (order.pricing?.paymentStatus === 'pending' && order.status !== 'cancelled') {
+      return {
+        bg: '#fffbeb',
+        color: '#b45309',
+        label: 'Payment Pending',
+        icon: <CreditCard size={13} color="#b45309" />,
+      };
+    }
+    switch (order.status) {
       case 'delivered':
-        return { bg: '#ecfdf5', color: '#059669', icon: <CheckCircle2 size={13} color="#059669" /> };
+        return {
+          bg: '#ecfdf5',
+          color: '#059669',
+          label: order.statusLabel || 'Delivered',
+          icon: <CheckCircle2 size={13} color="#059669" />,
+        };
       case 'cancelled':
-        return { bg: '#fef2f2', color: '#dc2626', icon: <XCircle size={13} color="#dc2626" /> };
+        return {
+          bg: '#fef2f2',
+          color: '#dc2626',
+          label: order.statusLabel || 'Cancelled',
+          icon: <XCircle size={13} color="#dc2626" />,
+        };
       case 'shipped':
       case 'ready_for_pickup':
-        return { bg: '#eff6ff', color: '#0284c7', icon: <Truck size={13} color="#0284c7" /> };
+        return {
+          bg: '#eff6ff',
+          color: '#0284c7',
+          label: order.statusLabel || order.status,
+          icon: <Truck size={13} color="#0284c7" />,
+        };
       default:
-        return { bg: '#fffbeb', color: '#d97706', icon: <Clock size={13} color="#d97706" /> };
+        return {
+          bg: '#fffbeb',
+          color: '#d97706',
+          label: order.statusLabel || order.status,
+          icon: <Clock size={13} color="#d97706" />,
+        };
     }
   };
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top }]}>
-      <StatusBar style="dark" />
-      <View style={styles.header}>
+    <View style={styles.container}>
+      <StatusBar style="light" />
+      <View style={[styles.header, { paddingTop: Math.max(insets.top, 24) + 12 }]}>
         <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
-          <ArrowLeft size={20} color="#0f172a" />
+          <ArrowLeft size={20} color="#ffffff" />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>My Product Orders</Text>
-        <View style={{ width: 38 }} />
+        <View style={{ flex: 1, marginLeft: 12 }}>
+          <Text style={styles.headerTitle}>My Product Orders</Text>
+          <Text style={styles.headerSub}>Storefront purchases &amp; delivery tracking</Text>
+        </View>
+        <TouchableOpacity style={styles.cartBtn} onPress={() => router.push('/cart')}>
+          <ShoppingCart size={16} color="#ffffff" />
+          {cartCount > 0 && <Text style={styles.cartBadgeText}>{cartCount}</Text>}
+        </TouchableOpacity>
       </View>
 
-      {loading ? (
-        <View style={styles.centerBox}>
-          <ActivityIndicator size="large" color={NexoraColors.primary} />
-        </View>
-      ) : (
-        <ScrollView
-          contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 30 }]}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
-        >
-          {orders.length === 0 ? (
-            <View style={styles.emptyBox}>
-              <Package size={40} color="#94a3b8" />
-              <Text style={styles.emptyTitle}>No Product Orders Yet</Text>
-              <Text style={styles.emptySub}>
-                Orders you place for hardware, parts, and tools will appear here with live tracking.
-              </Text>
-            </View>
-          ) : (
-            orders.map((order) => {
-              const st = getStatusStyle(order.status);
-              return (
-                <View key={order._id} style={styles.orderCard}>
-                  <View style={styles.orderTop}>
-                    <View>
-                      <Text style={styles.orderNumber}>{order.orderNumber}</Text>
-                      <Text style={styles.sellerName}>
-                        Seller: {order.seller?.name || 'Nexora Merchant'}
-                      </Text>
-                    </View>
-                    <View style={[styles.statusBadge, { backgroundColor: st.bg }]}>
-                      {st.icon}
-                      <Text style={[styles.statusText, { color: st.color }]}>
-                        {order.statusLabel || order.status}
-                      </Text>
-                    </View>
-                  </View>
+      <ScrollView
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 30 }]}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+      >
+        {loading ? (
+          <View>
+            <CustomerBookingCardSkeleton />
+            <CustomerBookingCardSkeleton />
+            <CustomerBookingCardSkeleton />
+          </View>
+        ) : orders.length === 0 ? (
+          <View style={styles.emptyBox}>
+            <Package size={40} color="#94a3b8" />
+            <Text style={styles.emptyTitle}>No Product Orders Yet</Text>
+            <Text style={styles.emptySub}>
+              Orders you place for hardware, parts, and tools will appear here with live tracking.
+            </Text>
+          </View>
+        ) : (
+          orders.map((order) => {
+            const st = getStatusStyle(order);
+            const isUnpaid = order.pricing?.paymentStatus === 'pending' && order.status !== 'cancelled';
 
-                  <View style={styles.fulfillmentStrip}>
-                    {order.fulfillmentType === 'pickup' ? (
-                      <Store size={13} color="#084e8a" />
-                    ) : (
-                      <Truck size={13} color="#084e8a" />
-                    )}
-                    <Text style={styles.fulfillmentLabel}>
-                      {order.fulfillmentType === 'pickup' ? 'Store Pickup' : 'Local Delivery'}
-                      {order.trackingNumber ? ` • Tracking: ${order.trackingNumber}` : ''}
+            return (
+              <View key={order._id} style={styles.orderCard}>
+                <View style={styles.orderTop}>
+                  <View>
+                    <Text style={styles.orderNumber}>{order.orderNumber}</Text>
+                    <Text style={styles.sellerName}>
+                      Seller: {order.seller?.name || 'Nexora Merchant'}
                     </Text>
                   </View>
-
-                  {order.items.map((item) => (
-                    <View key={item._id} style={styles.itemRow}>
-                      {item.image ? (
-                        <Image source={{ uri: item.image }} style={styles.itemImg} />
-                      ) : (
-                        <View style={styles.itemImgPlaceholder}>
-                          <Package size={16} color="#94a3b8" />
-                        </View>
-                      )}
-                      <View style={{ flex: 1 }}>
-                        <Text style={styles.itemName} numberOfLines={1}>
-                          {item.name}
-                        </Text>
-                        <Text style={styles.itemQty}>
-                          Qty: {item.quantity} × ${Number(item.price).toFixed(2)}
-                        </Text>
-                      </View>
-                      <Text style={styles.itemSub}>${Number(item.subtotal).toFixed(2)}</Text>
-                    </View>
-                  ))}
-
-                  <View style={styles.footerRow}>
-                    <Text style={styles.feeHint}>
-                      Includes {order.pricing.commissionRate}% Platform Fee ($
-                      {Number(order.pricing.platformFee).toFixed(2)})
-                    </Text>
-                    <Text style={styles.totalVal}>
-                      Total: ${Number(order.pricing.total).toFixed(2)}
-                    </Text>
+                  <View style={[styles.statusBadge, { backgroundColor: st.bg }]}>
+                    {st.icon}
+                    <Text style={[styles.statusText, { color: st.color }]}>{st.label}</Text>
                   </View>
                 </View>
-              );
-            })
-          )}
-        </ScrollView>
-      )}
+
+                <View style={styles.fulfillmentStrip}>
+                  {order.fulfillmentType === 'pickup' ? (
+                    <Store size={13} color="#084e8a" />
+                  ) : (
+                    <Truck size={13} color="#084e8a" />
+                  )}
+                  <Text style={styles.fulfillmentLabel}>
+                    {order.fulfillmentType === 'pickup' ? 'Store Pickup' : 'Local Delivery'}
+                    {order.trackingNumber ? ` • Tracking: ${order.trackingNumber}` : ''}
+                  </Text>
+                </View>
+
+                {order.items.map((item) => (
+                  <View key={item._id} style={styles.itemRow}>
+                    {item.image ? (
+                      <Image source={{ uri: item.image }} style={styles.itemImg} />
+                    ) : (
+                      <View style={styles.itemImgPlaceholder}>
+                        <Package size={16} color="#94a3b8" />
+                      </View>
+                    )}
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.itemName} numberOfLines={1}>
+                        {item.name}
+                      </Text>
+                      <Text style={styles.itemQty}>
+                        Qty: {item.quantity} × ${Number(item.price).toFixed(2)}
+                      </Text>
+                    </View>
+                    <Text style={styles.itemSub}>${Number(item.subtotal).toFixed(2)}</Text>
+                  </View>
+                ))}
+
+                {isUnpaid && (
+                  <TouchableOpacity
+                    style={styles.unpaidBanner}
+                    disabled={payingOrderId === order._id}
+                    onPress={() => handleRetryOrderPayment(order)}
+                    activeOpacity={0.85}
+                  >
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
+                      <CreditCard size={15} color="#d97706" />
+                      <Text style={styles.unpaidText}>
+                        Payment incomplete • Complete checkout to ship
+                      </Text>
+                    </View>
+                    <View style={styles.payNowPill}>
+                      <Text style={styles.payNowText}>
+                        {payingOrderId === order._id
+                          ? 'Opening...'
+                          : `Pay $${Number(order.pricing?.total || 0).toFixed(2)}`}
+                      </Text>
+                    </View>
+                  </TouchableOpacity>
+                )}
+
+                <View style={styles.footerRow}>
+                  <Text style={styles.feeHint}>
+                    Includes {order.pricing.commissionRate}% Platform Fee ($
+                    {Number(order.pricing.platformFee).toFixed(2)})
+                  </Text>
+                  <Text style={styles.totalVal}>
+                    Total: ${Number(order.pricing.total).toFixed(2)}
+                  </Text>
+                </View>
+              </View>
+            );
+          })
+        )}
+      </ScrollView>
     </View>
   );
 }
@@ -198,23 +322,32 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
     paddingHorizontal: 16,
-    paddingVertical: 12,
-    backgroundColor: '#ffffff',
-    borderBottomWidth: 1,
-    borderBottomColor: '#e2e8f0',
+    paddingBottom: 18,
+    backgroundColor: NexoraColors.midnightDark,
+    borderBottomLeftRadius: 24,
+    borderBottomRightRadius: 24,
   },
   backBtn: {
     width: 38,
     height: 38,
     borderRadius: 12,
-    backgroundColor: '#f1f5f9',
+    backgroundColor: 'rgba(255,255,255,0.14)',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  headerTitle: { fontSize: 17, fontWeight: '800', color: '#0f172a' },
-  centerBox: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  headerTitle: { fontSize: 19, fontWeight: '800', color: '#ffffff' },
+  headerSub: { fontSize: 12, color: '#cbd5e1', marginTop: 2 },
+  cartBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: 'rgba(255,255,255,0.14)',
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: 12,
+  },
+  cartBadgeText: { fontSize: 12, fontWeight: '800', color: '#38bdf8' },
   scrollContent: { padding: 16, gap: 14 },
   emptyBox: { alignItems: 'center', paddingVertical: 60, gap: 8 },
   emptyTitle: { fontSize: 16, fontWeight: '800', color: '#0f172a' },
@@ -262,6 +395,25 @@ const styles = StyleSheet.create({
   itemName: { fontSize: 13, fontWeight: '700', color: '#0f172a' },
   itemQty: { fontSize: 11, color: '#64748b' },
   itemSub: { fontSize: 13, fontWeight: '700', color: '#0f172a' },
+  unpaidBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#fffbeb',
+    borderWidth: 1,
+    borderColor: '#fde68a',
+    borderRadius: 10,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+  },
+  unpaidText: { fontSize: 11, fontWeight: '700', color: '#92400e', flex: 1 },
+  payNowPill: {
+    backgroundColor: NexoraColors.primary,
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    borderRadius: 8,
+  },
+  payNowText: { fontSize: 11, fontWeight: '800', color: '#ffffff' },
   footerRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',

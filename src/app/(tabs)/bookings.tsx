@@ -16,6 +16,7 @@ import {
   DeviceEventEmitter,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
+import Constants, { ExecutionEnvironment } from 'expo-constants';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import {
@@ -40,11 +41,29 @@ import {
   Car,
   ShoppingCart,
   Package,
+  CreditCard,
 } from 'lucide-react-native';
 import { NexoraColors, Radius, Shadows } from '@/constants/theme';
 import { NexoraLogo } from '@/components/common/NexoraLogo';
+import { CustomerBookingCardSkeleton } from '@/components/common/NexoraShimmer';
 import { bookingService } from '@/services/bookingService';
 import { useCart } from '@/context/CartContext';
+
+const isExpoGo = Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
+
+let useStripeSafe: any = () => ({
+  initPaymentSheet: async () => ({ error: { message: 'Stripe requires a native build.' } }),
+  presentPaymentSheet: async () => ({ error: { message: 'Stripe requires a native build.' } }),
+});
+
+if (!isExpoGo) {
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    useStripeSafe = require('@stripe/stripe-react-native').useStripe;
+  } catch {
+    // Fallback
+  }
+}
 
 // Status types
 export type BookingStatus =
@@ -335,12 +354,14 @@ const INITIAL_BOOKINGS: CustomerBooking[] = [
 export default function BookingsScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const stripe = useStripeSafe();
   const { cartCount } = useCart();
 
   const [activeTab, setActiveTab] = useState<BookingTab>('active');
-  const [bookings, setBookings] = useState<CustomerBooking[]>(INITIAL_BOOKINGS);
+  const [bookings, setBookings] = useState<CustomerBooking[]>([]);
   const [refreshing, setRefreshing] = useState(false);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [payingBookingId, setPayingBookingId] = useState<string | null>(null);
 
   // Modal States
   const [invoiceModalVisible, setInvoiceModalVisible] = useState(false);
@@ -358,13 +379,63 @@ export default function BookingsScreen() {
   const fetchBookings = useCallback(async () => {
     try {
       const data = await bookingService.getCustomerBookings(activeTab);
-      if (data && data.length > 0) {
+      if (Array.isArray(data)) {
         setBookings(data);
       }
     } catch (err) {
       console.warn('Error fetching customer bookings:', err);
+    } finally {
+      setLoading(false);
     }
   }, [activeTab]);
+
+  const handleRetryBookingPayment = async (booking: CustomerBooking) => {
+    setPayingBookingId(booking._id);
+    try {
+      const res = await bookingService.retryBookingPayment(booking._id);
+      if (res?.alreadyPaid) {
+        Alert.alert('Already Paid', 'Your payment was already confirmed.');
+        await fetchBookings();
+        return;
+      }
+
+      if (isExpoGo) {
+        Alert.alert(
+          'Native Build Required',
+          'Stripe PaymentSheet requires a native APK/Dev build to complete payment.'
+        );
+        return;
+      }
+
+      const initRes = await stripe.initPaymentSheet({
+        merchantDisplayName: 'Nexora Marketplace',
+        paymentIntentClientSecret: res.clientSecret,
+      });
+      if (initRes.error) {
+        Alert.alert('Payment Setup Error', initRes.error.message);
+        return;
+      }
+
+      const presentRes = await stripe.presentPaymentSheet();
+      if (presentRes.error) {
+        if (presentRes.error.code !== 'Canceled') {
+          Alert.alert('Payment Failed', presentRes.error.message);
+        }
+        return;
+      }
+
+      await bookingService.confirmBookingPayment(booking._id, res.paymentIntentId);
+      Alert.alert(
+        'Payment Confirmed!',
+        `Booking #${booking.bookingNumber} is now paid and dispatched to your specialist.`
+      );
+      await fetchBookings();
+    } catch (err: any) {
+      Alert.alert('Payment Error', err?.message || 'Unable to process payment.');
+    } finally {
+      setPayingBookingId(null);
+    }
+  };
 
   useEffect(() => {
     fetchBookings();
@@ -624,7 +695,13 @@ export default function BookingsScreen() {
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={NexoraColors.primary} />
         }
       >
-        {displayedList.length === 0 ? (
+        {loading ? (
+          <View>
+            <CustomerBookingCardSkeleton />
+            <CustomerBookingCardSkeleton />
+            <CustomerBookingCardSkeleton />
+          </View>
+        ) : displayedList.length === 0 ? (
           <View style={styles.emptyContainer}>
             <View style={styles.emptyIconCircle}>
               <CalendarCheck size={36} color={NexoraColors.primary} />
@@ -698,6 +775,12 @@ export default function BookingsScreen() {
                       item.status === 'confirmed' && styles.statusPillConfirmed,
                       item.status === 'completed' && styles.statusPillCompleted,
                       item.status === 'cancelled' && styles.statusPillCancelled,
+                      item.pricing?.paymentStatus === 'pending' &&
+                        item.status !== 'cancelled' && {
+                          backgroundColor: '#fffbeb',
+                          borderColor: '#fde68a',
+                          borderWidth: 1,
+                        },
                     ]}
                   >
                     <Text
@@ -707,9 +790,13 @@ export default function BookingsScreen() {
                         item.status === 'confirmed' && styles.statusPillTextConfirmed,
                         item.status === 'completed' && styles.statusPillTextCompleted,
                         item.status === 'cancelled' && styles.statusPillTextCancelled,
+                        item.pricing?.paymentStatus === 'pending' &&
+                          item.status !== 'cancelled' && { color: '#b45309' },
                       ]}
                     >
-                      {item.statusLabel}
+                      {item.pricing?.paymentStatus === 'pending' && item.status !== 'cancelled'
+                        ? 'Payment Pending'
+                        : item.statusLabel}
                     </Text>
                   </View>
                 </View>
@@ -819,6 +906,48 @@ export default function BookingsScreen() {
                       {item.notes}
                     </Text>
                   </View>
+                )}
+
+                {/* Unpaid Booking Retry Banner */}
+                {item.pricing?.paymentStatus === 'pending' && item.status !== 'cancelled' && (
+                  <TouchableOpacity
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      backgroundColor: '#fffbeb',
+                      borderWidth: 1,
+                      borderColor: '#fde68a',
+                      borderRadius: 10,
+                      paddingVertical: 10,
+                      paddingHorizontal: 12,
+                      marginTop: 8,
+                    }}
+                    disabled={payingBookingId === item._id}
+                    onPress={() => handleRetryBookingPayment(item)}
+                    activeOpacity={0.85}
+                  >
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
+                      <CreditCard size={16} color="#d97706" />
+                      <Text style={{ fontSize: 12, fontWeight: '700', color: '#92400e', flex: 1 }}>
+                        Payment incomplete • Complete checkout to dispatch pro
+                      </Text>
+                    </View>
+                    <View
+                      style={{
+                        backgroundColor: NexoraColors.primary,
+                        paddingVertical: 6,
+                        paddingHorizontal: 12,
+                        borderRadius: 8,
+                      }}
+                    >
+                      <Text style={{ fontSize: 11, fontWeight: '800', color: '#ffffff' }}>
+                        {payingBookingId === item._id
+                          ? 'Opening...'
+                          : `Pay $${Number(item.pricing?.total || 0).toFixed(2)}`}
+                      </Text>
+                    </View>
+                  </TouchableOpacity>
                 )}
 
                 {/* Pending Overtime Approval Banner */}

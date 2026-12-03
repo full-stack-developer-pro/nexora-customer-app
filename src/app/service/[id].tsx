@@ -258,11 +258,12 @@ export default function ServiceDetailScreen() {
         const { error: presentError } = await presentPaymentSheet();
         if (presentError) {
           if (presentError.code === 'Canceled') {
+            setBookingModalVisible(false);
             Alert.alert(
-              'Payment Incomplete',
-              `Booking #${booking.bookingNumber} was created, but payment was not completed. You can review your bookings in My Bookings.`,
+              'Payment Pending',
+              `Booking #${booking.bookingNumber} was saved as Pending Payment. Please complete payment in My Bookings to dispatch a technician.`,
               [
-                { text: 'View Bookings', onPress: () => router.push('/(tabs)/bookings') },
+                { text: 'Pay Now in Bookings', onPress: () => router.push('/(tabs)/bookings') },
                 { text: 'Close', style: 'cancel' },
               ]
             );

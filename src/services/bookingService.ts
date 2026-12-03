@@ -361,6 +361,24 @@ export const bookingService = {
     const res: any = await apiClient.post(`/bookings/${bookingId}/overtime/${chargeId}/decline`);
     return res?.data || res;
   },
+
+  /**
+   * Retry Stripe payment for an unpaid booking
+   */
+  retryBookingPayment: async (bookingId: string): Promise<any> => {
+    const res: any = await apiClient.post(`/bookings/${bookingId}/retry-payment`);
+    return res?.data || res;
+  },
+
+  /**
+   * Confirm Stripe payment succeeded for a booking
+   */
+  confirmBookingPayment: async (bookingId: string, paymentIntentId?: string): Promise<any> => {
+    const res: any = await apiClient.post(`/bookings/${bookingId}/confirm-payment`, {
+      paymentIntentId,
+    });
+    return res?.data || res;
+  },
 };
 
 export default bookingService;

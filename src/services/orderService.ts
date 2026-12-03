@@ -67,6 +67,11 @@ export const orderService = {
     const data = res?.data || res;
     return Array.isArray(data) ? data : [];
   },
+
+  retryOrderPayment: async (orderId: string): Promise<{ clientSecret: string; paymentIntentId: string; order: ProductOrder }> => {
+    const res: any = await apiClient.post(`/orders/${orderId}/retry-payment`);
+    return res?.data || res;
+  },
 };
 
 export default orderService;
