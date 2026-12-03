@@ -312,7 +312,7 @@ export default function ProfileScreen() {
 
           <TouchableOpacity
             style={styles.menuRow}
-            onPress={() => router.push('/orders')}
+            onPress={() => router.push('/(tabs)/orders' as any)}
             activeOpacity={0.7}
           >
             <View style={[styles.menuIconBox, { backgroundColor: '#ecfdf5' }]}>

@@ -34,6 +34,13 @@ export default function TabsLayout() {
           title: 'Profile',
         }}
       />
+      <Tabs.Screen
+        name="orders"
+        options={{
+          href: null,
+          title: 'Orders',
+        }}
+      />
     </Tabs>
   );
 }

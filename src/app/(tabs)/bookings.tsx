@@ -648,7 +648,7 @@ export default function BookingsScreen() {
                 paddingHorizontal: 10,
                 borderRadius: 10,
               }}
-              onPress={() => router.push('/orders')}
+              onPress={() => router.push('/(tabs)/orders' as any)}
             >
               <Package size={14} color="#38bdf8" />
               <Text style={{ fontSize: 11, fontWeight: '700', color: '#ffffff' }}>Orders</Text>

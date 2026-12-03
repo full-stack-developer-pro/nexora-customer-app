@@ -162,7 +162,7 @@ export default function CartScreen() {
           Alert.alert(
             'Payment Pending',
             `Your order (${initData.orders.map((o) => o.orderNumber).join(', ')}) was saved as Pending Payment. Complete payment anytime from My Orders.`,
-            [{ text: 'Go to My Orders', onPress: () => router.replace('/orders') }]
+            [{ text: 'Go to My Orders', onPress: () => router.replace('/(tabs)/orders' as any) }]
           );
         } else {
           Alert.alert('Payment Failed', presentRes.error.message);
@@ -178,7 +178,7 @@ export default function CartScreen() {
       Alert.alert(
         'Order Confirmed!',
         `Your order (${initData.orders.map((o) => o.orderNumber).join(', ')}) has been sent to the seller.`,
-        [{ text: 'Track Orders', onPress: () => router.replace('/orders') }]
+        [{ text: 'Track Orders', onPress: () => router.replace('/(tabs)/orders' as any) }]
       );
     } catch (err: any) {
       Alert.alert('Order Failed', err?.message || 'Unable to process checkout.');
@@ -420,11 +420,10 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingBottom: 18,
-    backgroundColor: NexoraColors.midnightDark,
-    borderBottomLeftRadius: 24,
-    borderBottomRightRadius: 24,
+    paddingHorizontal: 20,
+    paddingBottom: 16,
+    backgroundColor: NexoraColors.midnightHeader,
+    ...Shadows.sm,
   },
   backBtn: {
     width: 38,
@@ -434,7 +433,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  headerTitle: { fontSize: 19, fontWeight: '800', color: '#ffffff' },
+  headerTitle: { fontSize: 22, fontWeight: '800', color: '#ffffff', letterSpacing: -0.3 },
   headerSub: { fontSize: 12, color: '#cbd5e1', marginTop: 2 },
   emptyContainer: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32, gap: 12 },
   emptyIconBox: {

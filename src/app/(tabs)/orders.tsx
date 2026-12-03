@@ -217,7 +217,7 @@ export default function CustomerOrdersScreen() {
   return (
     <View style={styles.container}>
       <StatusBar style="light" />
-      <View style={[styles.header, { paddingTop: Math.max(insets.top, 24) + 12 }]}>
+      <View style={[styles.header, { paddingTop: Math.max(insets.top, 24) + 10 }]}>
         <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
           <ArrowLeft size={20} color="#ffffff" />
         </TouchableOpacity>
@@ -275,7 +275,7 @@ export default function CustomerOrdersScreen() {
       </View>
 
       <ScrollView
-        contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 30 }]}
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 95 }]}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       >
         {loading ? (
@@ -395,11 +395,10 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingBottom: 18,
-    backgroundColor: NexoraColors.midnightDark,
-    borderBottomLeftRadius: 24,
-    borderBottomRightRadius: 24,
+    paddingHorizontal: 20,
+    paddingBottom: 16,
+    backgroundColor: NexoraColors.midnightHeader,
+    ...Shadows.sm,
   },
   backBtn: {
     width: 38,
@@ -409,7 +408,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  headerTitle: { fontSize: 19, fontWeight: '800', color: '#ffffff' },
+  headerTitle: { fontSize: 22, fontWeight: '800', color: '#ffffff', letterSpacing: -0.3 },
   headerSub: { fontSize: 12, color: '#cbd5e1', marginTop: 2 },
   cartBtn: {
     flexDirection: 'row',

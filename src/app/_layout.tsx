@@ -63,7 +63,6 @@ export default function RootLayout() {
             <Stack.Screen name="product/[id]" options={{ headerShown: false }} />
             <Stack.Screen name="provider/[id]" options={{ headerShown: false }} />
             <Stack.Screen name="cart" options={{ headerShown: false }} />
-            <Stack.Screen name="orders" options={{ headerShown: false }} />
           </Stack>
 
           {/* Global Location & Address Picker Sheet */}
