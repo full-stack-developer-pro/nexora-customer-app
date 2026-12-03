@@ -8,6 +8,7 @@ import {
   Image,
   RefreshControl,
   Alert,
+  TextInput,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -25,6 +26,8 @@ import {
   XCircle,
   ShoppingCart,
   CreditCard,
+  Search,
+  X,
 } from 'lucide-react-native';
 import orderService, { ProductOrder } from '@/services/orderService';
 import { API_BASE_URL } from '@/services/api';
@@ -58,6 +61,29 @@ export default function CustomerOrdersScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [payingOrderId, setPayingOrderId] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'unpaid' | 'active' | 'delivered' | 'cancelled'>('all');
+
+  const filteredOrders = React.useMemo(() => {
+    return orders.filter((o) => {
+      const isUnpaid = o.pricing?.paymentStatus === 'pending' && o.status !== 'cancelled';
+      const matchStatus =
+        statusFilter === 'all' ||
+        (statusFilter === 'unpaid' && isUnpaid) ||
+        (statusFilter === 'active' && !isUnpaid && ['placed', 'processing', 'ready_for_pickup', 'shipped'].includes(o.status)) ||
+        (statusFilter === 'delivered' && o.status === 'delivered') ||
+        (statusFilter === 'cancelled' && o.status === 'cancelled');
+
+      const q = searchQuery.trim().toLowerCase();
+      const matchSearch =
+        !q ||
+        o.orderNumber?.toLowerCase().includes(q) ||
+        o.seller?.name?.toLowerCase().includes(q) ||
+        o.items?.some((i) => i.name?.toLowerCase().includes(q));
+
+      return matchStatus && matchSearch;
+    });
+  }, [orders, statusFilter, searchQuery]);
 
   const fetchOrders = useCallback(async () => {
     try {
@@ -205,6 +231,49 @@ export default function CustomerOrdersScreen() {
         </TouchableOpacity>
       </View>
 
+      {/* Search & Status Filters */}
+      <View style={styles.filterBar}>
+        <View style={styles.searchWrap}>
+          <Search size={15} color="#94a3b8" />
+          <TextInput
+            style={styles.searchInput}
+            placeholder="Search Order #, item, or seller..."
+            placeholderTextColor="#94a3b8"
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+          />
+          {searchQuery ? (
+            <TouchableOpacity onPress={() => setSearchQuery('')}>
+              <X size={14} color="#64748b" />
+            </TouchableOpacity>
+          ) : null}
+        </View>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+          {[
+            { key: 'all', label: `All (${orders.length})` },
+            { key: 'unpaid', label: 'Payment Pending' },
+            { key: 'active', label: 'In Progress' },
+            { key: 'delivered', label: 'Delivered' },
+            { key: 'cancelled', label: 'Cancelled' },
+          ].map((f) => (
+            <TouchableOpacity
+              key={f.key}
+              style={[styles.filterChip, statusFilter === f.key && styles.filterChipActive]}
+              onPress={() => setStatusFilter(f.key as any)}
+            >
+              <Text
+                style={[
+                  styles.filterChipText,
+                  statusFilter === f.key && styles.filterChipTextActive,
+                ]}
+              >
+                {f.label}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </ScrollView>
+      </View>
+
       <ScrollView
         contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 30 }]}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
@@ -215,16 +284,20 @@ export default function CustomerOrdersScreen() {
             <CustomerBookingCardSkeleton />
             <CustomerBookingCardSkeleton />
           </View>
-        ) : orders.length === 0 ? (
+        ) : filteredOrders.length === 0 ? (
           <View style={styles.emptyBox}>
             <Package size={40} color="#94a3b8" />
-            <Text style={styles.emptyTitle}>No Product Orders Yet</Text>
+            <Text style={styles.emptyTitle}>
+              {orders.length === 0 ? 'No Product Orders Yet' : 'No Matching Orders'}
+            </Text>
             <Text style={styles.emptySub}>
-              Orders you place for hardware, parts, and tools will appear here with live tracking.
+              {orders.length === 0
+                ? 'Orders you place for hardware, parts, and tools will appear here with live tracking.'
+                : 'Try adjusting your search query or status filter.'}
             </Text>
           </View>
         ) : (
-          orders.map((order) => {
+          filteredOrders.map((order) => {
             const st = getStatusStyle(order);
             const isUnpaid = order.pricing?.paymentStatus === 'pending' && order.status !== 'cancelled';
 
@@ -348,6 +421,37 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   cartBadgeText: { fontSize: 12, fontWeight: '800', color: '#38bdf8' },
+  filterBar: {
+    backgroundColor: '#ffffff',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#e2e8f0',
+    gap: 10,
+  },
+  searchWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: '#f8fafc',
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+  },
+  searchInput: { flex: 1, fontSize: 13, color: '#0f172a', padding: 0 },
+  filterChip: {
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    borderRadius: 999,
+    backgroundColor: '#f1f5f9',
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+  },
+  filterChipActive: { backgroundColor: NexoraColors.primary, borderColor: NexoraColors.primary },
+  filterChipText: { fontSize: 12, fontWeight: '700', color: '#475569' },
+  filterChipTextActive: { color: '#ffffff' },
   scrollContent: { padding: 16, gap: 14 },
   emptyBox: { alignItems: 'center', paddingVertical: 60, gap: 8 },
   emptyTitle: { fontSize: 16, fontWeight: '800', color: '#0f172a' },

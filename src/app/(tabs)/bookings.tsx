@@ -42,6 +42,7 @@ import {
   ShoppingCart,
   Package,
   CreditCard,
+  Search,
 } from 'lucide-react-native';
 import { NexoraColors, Radius, Shadows } from '@/constants/theme';
 import { NexoraLogo } from '@/components/common/NexoraLogo';
@@ -362,6 +363,8 @@ export default function BookingsScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [loading, setLoading] = useState(true);
   const [payingBookingId, setPayingBookingId] = useState<string | null>(null);
+  const [bookingSearch, setBookingSearch] = useState('');
+  const [bookingSubFilter, setBookingSubFilter] = useState<'all' | 'unpaid' | 'emergency'>('all');
 
   // Modal States
   const [invoiceModalVisible, setInvoiceModalVisible] = useState(false);
@@ -449,10 +452,27 @@ export default function BookingsScreen() {
   const cancelledBookings = useMemo(() => bookings.filter((b) => b.status === 'cancelled'), [bookings]);
 
   const displayedList = useMemo(() => {
-    if (activeTab === 'active') return activeBookings;
-    if (activeTab === 'completed') return completedBookings;
-    return cancelledBookings;
-  }, [activeTab, activeBookings, completedBookings, cancelledBookings]);
+    const base =
+      activeTab === 'active'
+        ? activeBookings
+        : activeTab === 'completed'
+        ? completedBookings
+        : cancelledBookings;
+
+    return base.filter((b) => {
+      const matchSub =
+        bookingSubFilter === 'all' ||
+        (bookingSubFilter === 'unpaid' && b.pricing?.paymentStatus === 'pending') ||
+        (bookingSubFilter === 'emergency' && b.isEmergency);
+      const q = bookingSearch.trim().toLowerCase();
+      const matchSearch =
+        !q ||
+        b.bookingNumber?.toLowerCase().includes(q) ||
+        b.serviceTitle?.toLowerCase().includes(q) ||
+        b.technician?.name?.toLowerCase().includes(q);
+      return matchSub && matchSearch;
+    });
+  }, [activeTab, activeBookings, completedBookings, cancelledBookings, bookingSubFilter, bookingSearch]);
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -684,6 +704,76 @@ export default function BookingsScreen() {
               Cancelled ({cancelledBookings.length})
             </Text>
           </TouchableOpacity>
+        </View>
+      </View>
+
+      {/* Search & Quick Filters */}
+      <View
+        style={{
+          backgroundColor: '#ffffff',
+          paddingHorizontal: 16,
+          paddingVertical: 10,
+          borderBottomWidth: 1,
+          borderBottomColor: '#e2e8f0',
+          gap: 8,
+        }}
+      >
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 8,
+            backgroundColor: '#f8fafc',
+            borderWidth: 1,
+            borderColor: '#e2e8f0',
+            borderRadius: 10,
+            paddingHorizontal: 10,
+            paddingVertical: 7,
+          }}
+        >
+          <Search size={15} color="#94a3b8" />
+          <TextInput
+            style={{ flex: 1, fontSize: 13, color: '#0f172a', padding: 0 }}
+            placeholder="Search Booking #, service, or pro..."
+            placeholderTextColor="#94a3b8"
+            value={bookingSearch}
+            onChangeText={setBookingSearch}
+          />
+          {bookingSearch ? (
+            <TouchableOpacity onPress={() => setBookingSearch('')}>
+              <X size={14} color="#64748b" />
+            </TouchableOpacity>
+          ) : null}
+        </View>
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          {[
+            { key: 'all', label: 'All' },
+            { key: 'unpaid', label: 'Payment Pending' },
+            { key: 'emergency', label: '24/7 Emergency' },
+          ].map((f) => (
+            <TouchableOpacity
+              key={f.key}
+              style={{
+                paddingVertical: 5,
+                paddingHorizontal: 12,
+                borderRadius: 999,
+                backgroundColor: bookingSubFilter === f.key ? NexoraColors.primary : '#f1f5f9',
+                borderWidth: 1,
+                borderColor: bookingSubFilter === f.key ? NexoraColors.primary : '#e2e8f0',
+              }}
+              onPress={() => setBookingSubFilter(f.key as any)}
+            >
+              <Text
+                style={{
+                  fontSize: 11,
+                  fontWeight: '700',
+                  color: bookingSubFilter === f.key ? '#ffffff' : '#475569',
+                }}
+              >
+                {f.label}
+              </Text>
+            </TouchableOpacity>
+          ))}
         </View>
       </View>
 
