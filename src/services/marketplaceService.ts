@@ -568,18 +568,12 @@ export const marketplaceService = {
         params,
       });
       const data = res?.data;
-      if (Array.isArray(data) && data.length > 0) {
+      if (Array.isArray(data)) {
         return data;
       }
-      if (typeof limitOrParams === 'object' && (limitOrParams.lat || limitOrParams.city)) {
-        return Array.isArray(data) ? data : [];
-      }
-      return DEFAULT_PROVIDERS;
+      return [];
     } catch {
-      if (typeof limitOrParams === 'object' && (limitOrParams.lat || limitOrParams.city)) {
-        return [];
-      }
-      return DEFAULT_PROVIDERS;
+      return [];
     }
   },
 
