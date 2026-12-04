@@ -42,6 +42,7 @@ import {
   X,
   Crosshair,
   ShoppingCart,
+  MessageSquare,
 } from 'lucide-react-native';
 import { NexoraColors, Radius, Shadows } from '@/constants/theme';
 import { NexoraSwitch } from '@/components/common/NexoraSwitch';
@@ -321,6 +322,23 @@ export default function ProfileScreen() {
             <View style={{ flex: 1, marginLeft: 12 }}>
               <Text style={styles.menuLabel}>My Product Orders</Text>
               <Text style={styles.menuSubLabel}>Track storefront purchases &amp; deliveries</Text>
+            </View>
+            <ChevronRight size={18} color="#94a3b8" />
+          </TouchableOpacity>
+
+          <View style={styles.menuDivider} />
+
+          <TouchableOpacity
+            style={styles.menuRow}
+            onPress={() => router.push('/(tabs)/messages' as any)}
+            activeOpacity={0.7}
+          >
+            <View style={[styles.menuIconBox, { backgroundColor: '#eef5fc' }]}>
+              <MessageSquare size={18} color={NexoraColors.primary} />
+            </View>
+            <View style={{ flex: 1, marginLeft: 12 }}>
+              <Text style={styles.menuLabel}>Messages</Text>
+              <Text style={styles.menuSubLabel}>Direct chats with service pros &amp; sellers</Text>
             </View>
             <ChevronRight size={18} color="#94a3b8" />
           </TouchableOpacity>

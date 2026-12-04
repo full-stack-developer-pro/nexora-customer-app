@@ -49,6 +49,7 @@ import { NexoraLogo } from '@/components/common/NexoraLogo';
 import { CustomerBookingCardSkeleton } from '@/components/common/NexoraShimmer';
 import { bookingService } from '@/services/bookingService';
 import { useCart } from '@/context/CartContext';
+import { chatService } from '@/services/chatService';
 
 const isExpoGo = Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
 
@@ -488,11 +489,22 @@ export default function BookingsScreen() {
     ]);
   };
 
-  const handleMessagePro = (proName: string) => {
-    Alert.alert('Direct Message', `Open direct chat with ${proName}? Live dispatch chat is encrypted.`, [
-      { text: 'Close', style: 'cancel' },
-      { text: 'Open Chat', onPress: () => Alert.alert('Chat Connected', `Connected to ${proName}.`) },
-    ]);
+  const handleMessagePro = async (booking: CustomerBooking) => {
+    const providerId = booking.technician?._id;
+    if (!providerId || providerId === 'tech_verified') {
+      Alert.alert('Chat Unavailable', 'Provider messaging details are not available for this booking.');
+      return;
+    }
+    try {
+      const conv = await chatService.getOrCreateConversation(providerId, {
+        contextType: 'booking',
+        contextId: booking._id,
+        contextTitle: `${booking.bookingNumber} • ${booking.serviceTitle}`,
+      });
+      router.push(`/chat/${conv._id}` as any);
+    } catch (err: any) {
+      Alert.alert('Chat Unavailable', err?.message || 'Could not open conversation.');
+    }
   };
 
   const openInvoiceModal = (booking: CustomerBooking) => {
@@ -980,7 +992,7 @@ export default function BookingsScreen() {
                       </TouchableOpacity>
                       <TouchableOpacity
                         style={styles.techMsgBtn}
-                        onPress={() => handleMessagePro(item.technician.name)}
+                        onPress={() => handleMessagePro(item)}
                         activeOpacity={0.8}
                       >
                         <MessageSquare size={14} color="#084e8a" />

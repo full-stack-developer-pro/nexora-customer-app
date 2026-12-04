@@ -43,6 +43,8 @@ import {
   ServiceOffering,
   ImageItem,
 } from '@/services/marketplaceService';
+import { customerAuthService } from '@/services/customerAuthService';
+import { chatService } from '@/services/chatService';
 import { bookingService } from '@/services/bookingService';
 import { useLocation } from '@/context/LocationContext';
 import { useAuth } from '@/context/AuthContext';
@@ -302,15 +304,30 @@ export default function ServiceDetailScreen() {
     ]);
   };
 
-  const handleMessagePro = () => {
-    Alert.alert(
-      'Direct Messaging',
-      'Start an in-app conversation with this verified provider to clarify project scope or request an upfront estimate.',
-      [
-        { text: 'Close', style: 'cancel' },
-        { text: 'Start Conversation', onPress: () => {} },
-      ]
-    );
+  const handleMessagePro = async () => {
+    const providerId = service?.provider?._id;
+    if (!providerId) {
+      Alert.alert('Unavailable', 'Provider messaging details are not available right now.');
+      return;
+    }
+    const token = await customerAuthService.getToken();
+    if (!token) {
+      Alert.alert('Sign In Required', 'Please sign in to message this provider.', [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Sign In', onPress: () => router.push('/(auth)/login' as any) },
+      ]);
+      return;
+    }
+    try {
+      const conv = await chatService.getOrCreateConversation(providerId, {
+        contextType: 'service',
+        contextId: service._id,
+        contextTitle: service.title,
+      });
+      router.push(`/chat/${conv._id}` as any);
+    } catch (err: any) {
+      Alert.alert('Chat Unavailable', err?.message || 'Could not start conversation.');
+    }
   };
 
   if (loading) {

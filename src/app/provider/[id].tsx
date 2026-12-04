@@ -40,6 +40,8 @@ import {
 } from '@/services/marketplaceService';
 import { CustomerProviderDetailSkeleton } from '@/components/common/NexoraShimmer';
 import { ReviewsSection } from '@/components/common/ReviewsSection';
+import { customerAuthService } from '@/services/customerAuthService';
+import { chatService } from '@/services/chatService';
 
 
 export default function ProviderPublicProfileScreen() {
@@ -123,15 +125,29 @@ export default function ProviderPublicProfileScreen() {
     ]);
   };
 
-  const handleMessage = () => {
-    Alert.alert(
-      'Direct Messaging',
-      `Start an in-app project conversation with ${provider?.businessName || 'this provider'} to get an upfront estimate or discuss project scope.`,
-      [
+  const handleMessage = async () => {
+    const recipientId = (provider as any)?.userId || provider?._id;
+    if (!recipientId) {
+      Alert.alert('Unavailable', 'Provider messaging details are not available.');
+      return;
+    }
+    const token = await customerAuthService.getToken();
+    if (!token) {
+      Alert.alert('Sign In Required', 'Please sign in to message this provider.', [
         { text: 'Cancel', style: 'cancel' },
-        { text: 'Start Chat', onPress: () => {} },
-      ]
-    );
+        { text: 'Sign In', onPress: () => router.push('/(auth)/login' as any) },
+      ]);
+      return;
+    }
+    try {
+      const conv = await chatService.getOrCreateConversation(String(recipientId), {
+        contextType: 'general',
+        contextTitle: provider?.businessName || 'Provider Inquiry',
+      });
+      router.push(`/chat/${conv._id}` as any);
+    } catch (err: any) {
+      Alert.alert('Chat Unavailable', err?.message || 'Could not start conversation.');
+    }
   };
 
   const handleWebsite = () => {

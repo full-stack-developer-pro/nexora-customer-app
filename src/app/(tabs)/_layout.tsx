@@ -40,6 +40,12 @@ export default function TabsLayout() {
           title: 'Orders',
         }}
       />
+      <Tabs.Screen
+        name="messages"
+        options={{
+          title: 'Messages',
+        }}
+      />
     </Tabs>
   );
 }

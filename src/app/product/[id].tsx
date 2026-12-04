@@ -30,6 +30,7 @@ import {
   Minus,
   ShoppingCart,
   Phone,
+  MessageSquare,
   RotateCcw,
   ChevronRight,
 } from 'lucide-react-native';
@@ -42,6 +43,8 @@ import {
 import { CustomerProductDetailSkeleton } from '@/components/common/NexoraShimmer';
 import { ReviewsSection } from '@/components/common/ReviewsSection';
 import { useCart } from '@/context/CartContext';
+import { customerAuthService } from '@/services/customerAuthService';
+import { chatService } from '@/services/chatService';
 
 const { width } = Dimensions.get('window');
 const CAROUSEL_HEIGHT = Math.min(width * 0.85, 340);
@@ -520,20 +523,35 @@ export default function ProductDetailScreen() {
           <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
             <TouchableOpacity
               style={[styles.sellerContactBtn, { flex: 1, marginTop: 0 }]}
-              onPress={() => {
-                Alert.alert(
-                  'Merchant Contact',
-                  `Contact ${sellerName} regarding product specifications or pickup queries.`,
-                  [
+              onPress={async () => {
+                const sellerId = product.seller?._id;
+                if (!sellerId) {
+                  Alert.alert('Unavailable', 'Seller messaging details are not available.');
+                  return;
+                }
+                const token = await customerAuthService.getToken();
+                if (!token) {
+                  Alert.alert('Sign In Required', 'Please sign in to chat with this seller.', [
                     { text: 'Cancel', style: 'cancel' },
-                    { text: 'Call Store', onPress: () => {} },
-                  ]
-                );
+                    { text: 'Sign In', onPress: () => router.push('/(auth)/login' as any) },
+                  ]);
+                  return;
+                }
+                try {
+                  const conv = await chatService.getOrCreateConversation(sellerId, {
+                    contextType: 'product',
+                    contextId: product._id,
+                    contextTitle: product.name,
+                  });
+                  router.push(`/chat/${conv._id}` as any);
+                } catch (err: any) {
+                  Alert.alert('Chat Unavailable', err?.message || 'Could not start conversation.');
+                }
               }}
               activeOpacity={0.8}
             >
-              <Phone size={13} color={NexoraColors.primary} />
-              <Text style={styles.sellerContactBtnText}>Contact Seller</Text>
+              <MessageSquare size={13} color={NexoraColors.primary} />
+              <Text style={styles.sellerContactBtnText}>Chat Seller</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
