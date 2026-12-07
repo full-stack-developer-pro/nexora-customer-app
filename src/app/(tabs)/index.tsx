@@ -12,7 +12,9 @@ import {
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useRouter, useFocusEffect } from 'expo-router';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { io, Socket } from 'socket.io-client';
 import {
   Search,
   SlidersHorizontal,
@@ -34,7 +36,10 @@ import {
   PhoneCall,
   ArrowRight,
   MapPin,
+  Bell,
 } from 'lucide-react-native';
+import { API_BASE_URL } from '@/services/api';
+import notificationService from '@/services/notificationService';
 import { useAuth } from '@/context/AuthContext';
 import { useLocation } from '@/context/LocationContext';
 import { NexoraColors, Radius, Shadows } from '@/constants/theme';
@@ -141,6 +146,47 @@ export default function CustomerHomeScreen() {
   const [quickProducts, setQuickProducts] = useState<MarketplaceProduct[]>([]);
   const [isSearchingQuick, setIsSearchingQuick] = useState(false);
   const [isSearchFocused, setIsSearchFocused] = useState(false);
+  const [unreadNotifs, setUnreadNotifs] = useState(0);
+
+  const fetchUnreadNotifs = useCallback(async () => {
+    try {
+      const token = await AsyncStorage.getItem('nexora_customer_token');
+      if (!token) return;
+      const count = await notificationService.getUnreadCount();
+      setUnreadNotifs(count);
+    } catch {
+      // Ignore
+    }
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      fetchUnreadNotifs();
+    }, [fetchUnreadNotifs])
+  );
+
+  useEffect(() => {
+    let socket: Socket | null = null;
+    let isMounted = true;
+    const connect = async () => {
+      try {
+        const token = await AsyncStorage.getItem('nexora_customer_token');
+        if (!token || !isMounted) return;
+        const socketUrl = API_BASE_URL.replace(/\/api\/?$/, '');
+        socket = io(socketUrl, { auth: { token }, transports: ['websocket', 'polling'] });
+        socket.on('notification:new', () => {
+          if (isMounted) setUnreadNotifs((c) => c + 1);
+        });
+      } catch {
+        // Ignore
+      }
+    };
+    connect();
+    return () => {
+      isMounted = false;
+      if (socket) socket.disconnect();
+    };
+  }, []);
 
   // Instant Quick Search Dropdown on Home
   useEffect(() => {
@@ -287,10 +333,26 @@ export default function CustomerHomeScreen() {
           <NexoraLogo size="sm" subtitle="" inverted={true} />
         </View>
 
-        {/* Greeting Row */}
-        <View style={styles.greetingCol}>
-          <Text style={styles.welcomeSubtitle} numberOfLines={1}>Welcome back,</Text>
-          <Text style={styles.customerName} numberOfLines={1}>{user?.name || 'Nexora Customer'}</Text>
+        {/* Greeting Row + Notification Bell */}
+        <View style={[styles.greetingCol, { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }]}>
+          <View style={{ flex: 1, marginRight: 12 }}>
+            <Text style={styles.welcomeSubtitle} numberOfLines={1}>Welcome back,</Text>
+            <Text style={styles.customerName} numberOfLines={1}>{user?.name || 'Nexora Customer'}</Text>
+          </View>
+          <TouchableOpacity
+            style={styles.notifBellBtn}
+            onPress={() => router.push('/(tabs)/notifications' as any)}
+            activeOpacity={0.8}
+          >
+            <Bell size={20} color="#ffffff" />
+            {unreadNotifs > 0 && (
+              <View style={styles.notifBadge}>
+                <Text style={styles.notifBadgeText}>
+                  {unreadNotifs > 99 ? '99+' : unreadNotifs}
+                </Text>
+              </View>
+            )}
+          </TouchableOpacity>
         </View>
 
         {/* Global Search Bar with Live Suggestions Dropdown */}
@@ -1010,6 +1072,34 @@ const styles = StyleSheet.create({
   },
   greetingCol: {
     marginBottom: 14,
+  },
+  notifBellBtn: {
+    width: 42,
+    height: 42,
+    borderRadius: 13,
+    backgroundColor: 'rgba(255,255,255,0.12)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+  },
+  notifBadge: {
+    position: 'absolute',
+    top: -4,
+    right: -4,
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: '#ef4444',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 4,
+    borderWidth: 1.5,
+    borderColor: '#030e1c',
+  },
+  notifBadgeText: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#ffffff',
   },
   welcomeSubtitle: {
     fontSize: 11,

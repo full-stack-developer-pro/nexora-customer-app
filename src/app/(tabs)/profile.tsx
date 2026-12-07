@@ -347,6 +347,23 @@ export default function ProfileScreen() {
 
           <TouchableOpacity
             style={styles.menuRow}
+            onPress={() => router.push('/(tabs)/notifications' as any)}
+            activeOpacity={0.7}
+          >
+            <View style={[styles.menuIconBox, { backgroundColor: '#fef3c7' }]}>
+              <Bell size={18} color="#d97706" />
+            </View>
+            <View style={{ flex: 1, marginLeft: 12 }}>
+              <Text style={styles.menuLabel}>Notifications</Text>
+              <Text style={styles.menuSubLabel}>Booking alerts, order updates &amp; messages</Text>
+            </View>
+            <ChevronRight size={18} color="#94a3b8" />
+          </TouchableOpacity>
+
+          <View style={styles.menuDivider} />
+
+          <TouchableOpacity
+            style={styles.menuRow}
             onPress={() => router.push('/cart')}
             activeOpacity={0.7}
           >

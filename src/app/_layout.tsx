@@ -1,8 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { StatusBar as RNStatusBar, Platform, View } from 'react-native';
-import { Stack } from 'expo-router';
+import { Stack, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
+import * as Notifications from 'expo-notifications';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { StripeProvider } from '@stripe/stripe-react-native';
 import Constants, { ExecutionEnvironment } from 'expo-constants';
@@ -14,6 +16,17 @@ import { OvertimeApprovalModal } from '@/components/common/OvertimeApprovalModal
 import { NexoraColors } from '@/constants/theme';
 import { NexoraSplashScreen } from '@/components/common/NexoraSplashScreen';
 import { STRIPE_PUBLISHABLE_KEY, STRIPE_MERCHANT_ID } from '@/constants/stripe';
+import notificationService from '@/services/notificationService';
+
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({
+    shouldShowAlert: true,
+    shouldPlaySound: true,
+    shouldSetBadge: true,
+    shouldShowBanner: true,
+    shouldShowList: true,
+  }),
+});
 
 const isExpoGo = Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
 
@@ -24,6 +37,7 @@ export const unstable_settings = {
 };
 
 export default function RootLayout() {
+  const router = useRouter();
   const [isMounted, setIsMounted] = useState(false);
   const [showSplash, setShowSplash] = useState(true);
 
@@ -41,7 +55,36 @@ export default function RootLayout() {
       }
     };
     hideNativeSplash();
-  }, []);
+
+    const syncPushToken = async () => {
+      try {
+        const token = await AsyncStorage.getItem('nexora_customer_token');
+        if (token) {
+          await notificationService.registerDeviceForPushNotifications();
+        }
+      } catch {
+        // Ignore
+      }
+    };
+    syncPushToken();
+
+    const responseSub = Notifications.addNotificationResponseReceivedListener((response) => {
+      const data: any = response?.notification?.request?.content?.data || {};
+      if (data.screen === 'chat' && data.conversationId) {
+        router.push(`/chat/${data.conversationId}` as any);
+      } else if (data.screen === 'orders') {
+        router.push('/(tabs)/orders' as any);
+      } else if (data.screen === 'bookings') {
+        router.push('/(tabs)/bookings' as any);
+      } else {
+        router.push('/(tabs)/notifications' as any);
+      }
+    });
+
+    return () => {
+      responseSub.remove();
+    };
+  }, [router]);
 
   const AppContent = (
     <AuthProvider>
