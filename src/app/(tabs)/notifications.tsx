@@ -6,7 +6,6 @@ import {
   FlatList,
   TouchableOpacity,
   RefreshControl,
-  ActivityIndicator,
   Platform,
 } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
@@ -23,6 +22,7 @@ import {
   Zap,
 } from 'lucide-react-native';
 import { NexoraColors } from '@/constants/theme';
+import { ListRowSkeleton } from '@/components/common/NexoraShimmer';
 import { API_BASE_URL } from '@/services/api';
 import { notificationService, NotificationItem } from '@/services/notificationService';
 
@@ -54,18 +54,42 @@ export default function CustomerNotificationsScreen() {
   const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [page, setPage] = useState(1);
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
 
   const fetchNotifications = useCallback(async () => {
     try {
-      const res = await notificationService.listNotifications(1, 40);
+      const res = await notificationService.listNotifications(1, 20);
       setNotifications(res.notifications);
       setUnreadCount(res.unreadCount);
+      setPage(1);
+      setHasMore(res.notifications.length >= 20);
     } catch (err) {
       console.warn('Failed to fetch notifications:', err);
     } finally {
       setLoading(false);
     }
   }, []);
+
+  const loadMoreNotifications = async () => {
+    if (loadingMore || !hasMore) return;
+    setLoadingMore(true);
+    try {
+      const nextPage = page + 1;
+      const res = await notificationService.listNotifications(nextPage, 20);
+      setNotifications((prev) => {
+        const seen = new Set(prev.map((n) => n._id));
+        return [...prev, ...res.notifications.filter((n) => !seen.has(n._id))];
+      });
+      setPage(nextPage);
+      setHasMore(res.notifications.length >= 20);
+    } catch {
+      // Ignore
+    } finally {
+      setLoadingMore(false);
+    }
+  };
 
   useFocusEffect(
     useCallback(() => {
@@ -165,14 +189,19 @@ export default function CustomerNotificationsScreen() {
       </View>
 
       {loading ? (
-        <View style={styles.centerBox}>
-          <ActivityIndicator size="large" color={NexoraColors.primary} />
+        <View style={styles.listContent}>
+          {[1, 2, 3, 4, 5].map((k) => (
+            <ListRowSkeleton key={k} />
+          ))}
         </View>
       ) : (
         <FlatList
           data={notifications}
           keyExtractor={(item) => item._id}
           contentContainerStyle={notifications.length === 0 ? styles.emptyList : styles.listContent}
+          onEndReached={loadMoreNotifications}
+          onEndReachedThreshold={0.4}
+          ListFooterComponent={loadingMore ? <ListRowSkeleton /> : undefined}
           refreshControl={
             <RefreshControl
               refreshing={refreshing}

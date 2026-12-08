@@ -159,6 +159,12 @@ export default function BrowseScreen() {
   const [loading, setLoading] = useState(true);
   const [isQuerying, setIsQuerying] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [servicePage, setServicePage] = useState(1);
+  const [serviceHasMore, setServiceHasMore] = useState(false);
+  const [loadingMoreServices, setLoadingMoreServices] = useState(false);
+  const [productPage, setProductPage] = useState(1);
+  const [productHasMore, setProductHasMore] = useState(false);
+  const [loadingMoreProducts, setLoadingMoreProducts] = useState(false);
 
   // Dynamic Categories from Backend
   const [serviceCategories, setServiceCategories] = useState<ServiceCategory[]>([]);
@@ -247,31 +253,43 @@ export default function BrowseScreen() {
       const categoryParam = selectedTrade !== 'all' && activeCatObj ? activeCatObj.slug : undefined;
 
       const sortByParam =
-        sortOption === 'price_asc' || sortOption === 'price_desc' ? sortOption : undefined;
+        sortOption === 'price_asc' || sortOption === 'price_desc' || sortOption === 'rating'
+          ? sortOption
+          : undefined;
+      const minRatingParam = minRating > 0 ? minRating : undefined;
 
-      const [fetchedServices, fetchedProducts] = await Promise.all([
-        marketplaceService.getFeaturedServices({
+      const [servPageRes, prodPageRes] = await Promise.all([
+        marketplaceService.getServicesPage({
           search: debouncedSearch.trim() || undefined,
           category: activeTab === 'services' ? categoryParam : undefined,
           pricingType: pricingTypeFilter !== 'all' ? pricingTypeFilter : undefined,
           sortBy: sortByParam,
+          minRating: minRatingParam,
           lat: activeLocation?.latitude,
           lng: activeLocation?.longitude,
           city: activeLocation?.city,
           radius: searchRadius,
-          limit: 30,
+          page: 1,
+          limit: 12,
         }),
-        marketplaceService.getProducts({
+        marketplaceService.getProductsPage({
           search: debouncedSearch.trim() || undefined,
           category: activeTab === 'products' ? categoryParam : undefined,
           inStock: inStockOnly ? true : undefined,
           sortBy: sortByParam,
-          limit: 30,
+          minRating: minRatingParam,
+          page: 1,
+          limit: 12,
         }),
       ]);
 
-      setServices(fetchedServices);
-      setProducts(fetchedProducts);
+      setServices(servPageRes.items);
+      setServicePage(1);
+      setServiceHasMore(servPageRes.pagination.page < servPageRes.pagination.pages);
+
+      setProducts(prodPageRes.items);
+      setProductPage(1);
+      setProductHasMore(prodPageRes.pagination.page < prodPageRes.pagination.pages);
     } catch (err) {
       console.error('Failed to query catalog from backend:', err);
     } finally {
@@ -286,12 +304,87 @@ export default function BrowseScreen() {
     activeCategoryFilters,
     pricingTypeFilter,
     inStockOnly,
+    minRating,
     sortOption,
     activeLocation?.latitude,
     activeLocation?.longitude,
     activeLocation?.city,
     searchRadius,
   ]);
+
+  const loadMoreServices = async () => {
+    if (loadingMoreServices || !serviceHasMore) return;
+    setLoadingMoreServices(true);
+    try {
+      const nextPage = servicePage + 1;
+      const activeCatObj = activeCategoryFilters.find((c) => c.id === selectedTrade || c.slug === selectedTrade);
+      const categoryParam = selectedTrade !== 'all' && activeCatObj ? activeCatObj.slug : undefined;
+      const sortByParam =
+        sortOption === 'price_asc' || sortOption === 'price_desc' || sortOption === 'rating'
+          ? sortOption
+          : undefined;
+
+      const res = await marketplaceService.getServicesPage({
+        search: debouncedSearch.trim() || undefined,
+        category: activeTab === 'services' ? categoryParam : undefined,
+        pricingType: pricingTypeFilter !== 'all' ? pricingTypeFilter : undefined,
+        sortBy: sortByParam,
+        minRating: minRating > 0 ? minRating : undefined,
+        lat: activeLocation?.latitude,
+        lng: activeLocation?.longitude,
+        city: activeLocation?.city,
+        radius: searchRadius,
+        page: nextPage,
+        limit: 12,
+      });
+
+      setServices((prev) => {
+        const seen = new Set(prev.map((s) => s._id));
+        return [...prev, ...res.items.filter((s) => !seen.has(s._id))];
+      });
+      setServicePage(nextPage);
+      setServiceHasMore(res.pagination.page < res.pagination.pages);
+    } catch {
+      // Ignore
+    } finally {
+      setLoadingMoreServices(false);
+    }
+  };
+
+  const loadMoreProducts = async () => {
+    if (loadingMoreProducts || !productHasMore) return;
+    setLoadingMoreProducts(true);
+    try {
+      const nextPage = productPage + 1;
+      const activeCatObj = activeCategoryFilters.find((c) => c.id === selectedTrade || c.slug === selectedTrade);
+      const categoryParam = selectedTrade !== 'all' && activeCatObj ? activeCatObj.slug : undefined;
+      const sortByParam =
+        sortOption === 'price_asc' || sortOption === 'price_desc' || sortOption === 'rating'
+          ? sortOption
+          : undefined;
+
+      const res = await marketplaceService.getProductsPage({
+        search: debouncedSearch.trim() || undefined,
+        category: activeTab === 'products' ? categoryParam : undefined,
+        inStock: inStockOnly ? true : undefined,
+        sortBy: sortByParam,
+        minRating: minRating > 0 ? minRating : undefined,
+        page: nextPage,
+        limit: 12,
+      });
+
+      setProducts((prev) => {
+        const seen = new Set(prev.map((p) => p._id));
+        return [...prev, ...res.items.filter((p) => !seen.has(p._id))];
+      });
+      setProductPage(nextPage);
+      setProductHasMore(res.pagination.page < res.pagination.pages);
+    } catch {
+      // Ignore
+    } finally {
+      setLoadingMoreProducts(false);
+    }
+  };
 
   // Trigger backend query when any filter or debounced search changes
   useEffect(() => {
@@ -1051,6 +1144,9 @@ export default function BrowseScreen() {
               { paddingBottom: Math.max(insets.bottom, 10) + 90 },
             ]}
             showsVerticalScrollIndicator={false}
+            onEndReached={loadMoreServices}
+            onEndReachedThreshold={0.4}
+            ListFooterComponent={loadingMoreServices ? <CustomerServiceCardSkeleton /> : undefined}
             refreshControl={
               <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={NexoraColors.primary} />
             }
@@ -1087,6 +1183,9 @@ export default function BrowseScreen() {
             { paddingBottom: Math.max(insets.bottom, 10) + 90 },
           ]}
           showsVerticalScrollIndicator={false}
+          onEndReached={loadMoreProducts}
+          onEndReachedThreshold={0.4}
+          ListFooterComponent={loadingMoreProducts ? <CustomerProductCardSkeleton /> : undefined}
           refreshControl={
             <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={NexoraColors.primary} />
           }

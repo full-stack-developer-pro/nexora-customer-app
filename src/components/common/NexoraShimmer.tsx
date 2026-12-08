@@ -517,6 +517,29 @@ export const CustomerBookingCardSkeleton: React.FC = () => (
   </View>
 );
 
+export const ListRowSkeleton: React.FC = () => (
+  <View
+    style={{
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: '#ffffff',
+      borderRadius: 16,
+      padding: 14,
+      marginBottom: 10,
+      borderWidth: 1,
+      borderColor: '#e2e8f0',
+      gap: 12,
+    }}
+  >
+    <NexoraShimmer width={46} height={46} borderRadius={23} />
+    <View style={{ flex: 1, gap: 7 }}>
+      <NexoraShimmer width="65%" height={14} borderRadius={4} />
+      <NexoraShimmer width="90%" height={12} borderRadius={4} />
+    </View>
+    <NexoraShimmer width={36} height={12} borderRadius={4} />
+  </View>
+);
+
 const styles = StyleSheet.create({
   shimmerBase: {
     backgroundColor: '#cbd5e1',

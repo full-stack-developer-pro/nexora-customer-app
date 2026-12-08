@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Star, MessageSquare } from 'lucide-react-native';
 import reviewService, { ReviewItem, ReviewsSummary } from '@/services/reviewService';
 import { NexoraColors, Radius } from '@/constants/theme';
+import { ListRowSkeleton } from '@/components/common/NexoraShimmer';
 
 interface ReviewsSectionProps {
   targetType: 'service' | 'product' | 'provider';
@@ -17,6 +18,17 @@ export const ReviewsSection: React.FC<ReviewsSectionProps> = ({ targetType, targ
     breakdown: { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 },
   });
   const [loading, setLoading] = useState(true);
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [loadingMore, setLoadingMore] = useState(false);
+
+  const fetchReviewsPage = async (pageNum: number) => {
+    return targetType === 'service'
+      ? reviewService.getServiceReviews(targetId!, pageNum, 5)
+      : targetType === 'product'
+      ? reviewService.getProductReviews(targetId!, pageNum, 5)
+      : reviewService.getProviderReviews(targetId!, pageNum, 5);
+  };
 
   useEffect(() => {
     if (!targetId) {
@@ -28,16 +40,13 @@ export const ReviewsSection: React.FC<ReviewsSectionProps> = ({ targetType, targ
     const load = async () => {
       setLoading(true);
       try {
-        const res =
-          targetType === 'service'
-            ? await reviewService.getServiceReviews(targetId, 1, 10)
-            : targetType === 'product'
-            ? await reviewService.getProductReviews(targetId, 1, 10)
-            : await reviewService.getProviderReviews(targetId, 1, 10);
+        const res = await fetchReviewsPage(1);
 
         if (mounted && res) {
           setReviews(Array.isArray(res.reviews) ? res.reviews : []);
           if (res.summary) setSummary(res.summary);
+          setPage(res.pagination?.page || 1);
+          setTotalPages(res.pagination?.pages || 1);
         }
       } catch {
         // Silent fail — show empty state
@@ -52,6 +61,27 @@ export const ReviewsSection: React.FC<ReviewsSectionProps> = ({ targetType, targ
     };
   }, [targetType, targetId]);
 
+  const handleLoadMore = async () => {
+    if (!targetId || loadingMore || page >= totalPages) return;
+    setLoadingMore(true);
+    try {
+      const nextPage = page + 1;
+      const res = await fetchReviewsPage(nextPage);
+      if (res && Array.isArray(res.reviews)) {
+        setReviews((prev) => {
+          const seen = new Set(prev.map((r) => r._id));
+          return [...prev, ...res.reviews.filter((r) => !seen.has(r._id))];
+        });
+        setPage(res.pagination?.page || nextPage);
+        setTotalPages(res.pagination?.pages || totalPages);
+      }
+    } catch {
+      // Ignore
+    } finally {
+      setLoadingMore(false);
+    }
+  };
+
   const formatDateLabel = (iso: string) => {
     try {
       const d = new Date(iso);
@@ -61,7 +91,14 @@ export const ReviewsSection: React.FC<ReviewsSectionProps> = ({ targetType, targ
     }
   };
 
-  if (loading) return null;
+  if (loading) {
+    return (
+      <View style={styles.container}>
+        <ListRowSkeleton />
+        <ListRowSkeleton />
+      </View>
+    );
+  }
 
   return (
     <View style={styles.container}>
@@ -132,6 +169,18 @@ export const ReviewsSection: React.FC<ReviewsSectionProps> = ({ targetType, targ
                 {rev.comment ? <Text style={styles.commentText}>{rev.comment}</Text> : null}
               </View>
             ))}
+            {page < totalPages && (
+              <TouchableOpacity
+                style={styles.loadMoreBtn}
+                onPress={handleLoadMore}
+                disabled={loadingMore}
+                activeOpacity={0.8}
+              >
+                <Text style={styles.loadMoreText}>
+                  {loadingMore ? 'Loading more...' : 'Load More Reviews'}
+                </Text>
+              </TouchableOpacity>
+            )}
           </View>
         </>
       )}
@@ -201,4 +250,15 @@ const styles = StyleSheet.create({
   reviewDate: { fontSize: 11, color: '#64748b' },
   starsRow: { flexDirection: 'row', gap: 2 },
   commentText: { fontSize: 13, color: '#334155', lineHeight: 19 },
+  loadMoreBtn: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 10,
+    borderRadius: Radius.md,
+    backgroundColor: '#f1f5f9',
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    marginTop: 4,
+  },
+  loadMoreText: { fontSize: 13, fontWeight: '700', color: NexoraColors.primary },
 });

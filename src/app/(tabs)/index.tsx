@@ -273,7 +273,11 @@ export default function CustomerHomeScreen() {
 
       const [catData, servData, provData, prodData] = await Promise.all([
         marketplaceService.getCategories(),
-        marketplaceService.getFeaturedServices({ limit: 6, ...geoParams }),
+        marketplaceService.getFeaturedServices({
+          limit: 6,
+          category: selectedCategory !== 'all' ? selectedCategory : undefined,
+          ...geoParams,
+        }),
         marketplaceService.getFeaturedProviders({ limit: 6, ...geoParams }),
         marketplaceService.getProducts(6),
       ]);
@@ -287,7 +291,7 @@ export default function CustomerHomeScreen() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [activeLocation?.latitude, activeLocation?.longitude, activeLocation?.city, searchRadius]);
+  }, [activeLocation?.latitude, activeLocation?.longitude, activeLocation?.city, searchRadius, selectedCategory]);
 
   useEffect(() => {
     loadMarketplaceData();
@@ -298,24 +302,7 @@ export default function CustomerHomeScreen() {
     loadMarketplaceData();
   };
 
-  // Filtered services if category selected (matches slug, title, subcategory)
-  const displayedServices = selectedCategory === 'all'
-    ? services
-    : services.filter((s) => {
-      const catSlug = (s.category?.slug || '').toLowerCase();
-      const catName = (s.category?.name || '').toLowerCase();
-      const subCat = ((s as any).subcategory || '').toLowerCase();
-      const title = (s.title || '').toLowerCase();
-      const sel = selectedCategory.toLowerCase();
-      return (
-        catSlug === sel ||
-        catSlug.includes(sel) ||
-        sel.includes(catSlug) ||
-        catName.includes(sel) ||
-        subCat.includes(sel) ||
-        title.includes(sel)
-      );
-    });
+  const displayedServices = services;
 
   const selectedCategoryObj = categories.find((c) => c.slug === selectedCategory);
   const sectionHeaderTitle = selectedCategory === 'all'

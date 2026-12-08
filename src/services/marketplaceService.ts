@@ -500,6 +500,8 @@ export const marketplaceService = {
           lng?: number;
           city?: string;
           radius?: number;
+          minRating?: number;
+          page?: number;
           limit?: number;
         } = 6
   ): Promise<ServiceOffering[]> {
@@ -518,6 +520,36 @@ export const marketplaceService = {
     }
   },
 
+  async getServicesPage(
+    params: {
+      search?: string;
+      category?: string;
+      pricingType?: string;
+      sortBy?: string;
+      lat?: number;
+      lng?: number;
+      city?: string;
+      radius?: number;
+      minRating?: number;
+      page?: number;
+      limit?: number;
+    } = {}
+  ): Promise<{ items: ServiceOffering[]; pagination: { page: number; limit: number; total: number; pages: number } }> {
+    try {
+      const res: any = await apiClient.get('/services', { params });
+      const items = Array.isArray(res?.data) ? res.data : [];
+      const pag = res?.pagination || {
+        page: params.page || 1,
+        limit: params.limit || 12,
+        total: items.length,
+        pages: 1,
+      };
+      return { items, pagination: pag };
+    } catch {
+      return { items: [], pagination: { page: 1, limit: 12, total: 0, pages: 1 } };
+    }
+  },
+
   /**
    * Fetch physical products available in customer marketplace (with search / category / inStock / sortBy)
    */
@@ -530,6 +562,8 @@ export const marketplaceService = {
           inStock?: boolean;
           condition?: string;
           sortBy?: string;
+          minRating?: number;
+          page?: number;
           limit?: number;
         } = 6
   ): Promise<MarketplaceProduct[]> {
@@ -545,6 +579,33 @@ export const marketplaceService = {
       return [];
     } catch {
       return [];
+    }
+  },
+
+  async getProductsPage(
+    params: {
+      search?: string;
+      category?: string;
+      inStock?: boolean;
+      condition?: string;
+      sortBy?: string;
+      minRating?: number;
+      page?: number;
+      limit?: number;
+    } = {}
+  ): Promise<{ items: MarketplaceProduct[]; pagination: { page: number; limit: number; total: number; pages: number } }> {
+    try {
+      const res: any = await apiClient.get('/products', { params });
+      const items = Array.isArray(res?.data) ? res.data : [];
+      const pag = res?.pagination || {
+        page: params.page || 1,
+        limit: params.limit || 12,
+        total: items.length,
+        pages: 1,
+      };
+      return { items, pagination: pag };
+    } catch {
+      return { items: [], pagination: { page: 1, limit: 12, total: 0, pages: 1 } };
     }
   },
 

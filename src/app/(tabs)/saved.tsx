@@ -7,7 +7,6 @@ import {
   TouchableOpacity,
   Image,
   RefreshControl,
-  ActivityIndicator,
   Platform,
 } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
@@ -22,6 +21,7 @@ import {
   CheckCircle2,
 } from 'lucide-react-native';
 import { NexoraColors } from '@/constants/theme';
+import { ListRowSkeleton } from '@/components/common/NexoraShimmer';
 import { favoriteService, FavoriteTargetType } from '@/services/favoriteService';
 
 const getImageUrl = (img: any): string | null => {
@@ -127,8 +127,10 @@ export default function CustomerSavedScreen() {
       </View>
 
       {loading ? (
-        <View style={styles.centerBox}>
-          <ActivityIndicator size="large" color={NexoraColors.primary} />
+        <View style={styles.listContent}>
+          {[1, 2, 3, 4, 5].map((k) => (
+            <ListRowSkeleton key={k} />
+          ))}
         </View>
       ) : (
         <FlatList
