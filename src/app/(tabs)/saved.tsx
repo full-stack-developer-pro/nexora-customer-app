@@ -11,7 +11,7 @@ import {
   Platform,
 } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   ArrowLeft,
   Heart,
@@ -32,6 +32,7 @@ const getImageUrl = (img: any): string | null => {
 
 export default function CustomerSavedScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const [activeTab, setActiveTab] = useState<FavoriteTargetType>('service');
   const [services, setServices] = useState<any[]>([]);
   const [products, setProducts] = useState<any[]>([]);
@@ -83,9 +84,9 @@ export default function CustomerSavedScreen() {
   const totalCount = services.length + products.length + providers.length;
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
+    <View style={styles.container}>
       {/* Unified Midnight Header */}
-      <View style={styles.header}>
+      <View style={[styles.header, { paddingTop: Math.max(insets.top, 24) + 12 }]}>
         <View style={styles.headerTopRow}>
           <TouchableOpacity
             style={styles.backBtn}
@@ -276,7 +277,7 @@ export default function CustomerSavedScreen() {
           }
         />
       )}
-    </SafeAreaView>
+    </View>
   );
 }
 
