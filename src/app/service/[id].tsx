@@ -45,6 +45,7 @@ import {
 } from '@/services/marketplaceService';
 import { customerAuthService } from '@/services/customerAuthService';
 import { chatService } from '@/services/chatService';
+import { favoriteService } from '@/services/favoriteService';
 import { bookingService } from '@/services/bookingService';
 import { useLocation } from '@/context/LocationContext';
 import { useAuth } from '@/context/AuthContext';
@@ -85,6 +86,15 @@ export default function ServiceDetailScreen() {
   const [loading, setLoading] = useState(true);
   const [activeImageIndex, setActiveImageIndex] = useState(0);
   const [isSaved, setIsSaved] = useState(false);
+
+  useEffect(() => {
+    if (!id) return;
+    customerAuthService.getToken().then((token) => {
+      if (token) {
+        favoriteService.checkFavorite('service', String(id)).then(setIsSaved).catch(() => {});
+      }
+    });
+  }, [id]);
   const [selectedTierIndex, setSelectedTierIndex] = useState(0);
   const [bookingModalVisible, setBookingModalVisible] = useState(false);
 
@@ -182,10 +192,23 @@ export default function ServiceDetailScreen() {
     }
   };
 
-  const toggleSave = () => {
-    setIsSaved((prev) => !prev);
-    if (!isSaved) {
-      Alert.alert('Saved to Favorites', 'This service has been added to your shortlist.');
+  const toggleSave = async () => {
+    if (!id) return;
+    const token = await customerAuthService.getToken();
+    if (!token) {
+      Alert.alert('Sign In Required', 'Please sign in to save services to your shortlist.', [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Sign In', onPress: () => router.push('/(auth)/login' as any) },
+      ]);
+      return;
+    }
+    const nextState = !isSaved;
+    setIsSaved(nextState);
+    try {
+      const saved = await favoriteService.toggleFavorite('service', String(id));
+      setIsSaved(saved);
+    } catch {
+      setIsSaved(!nextState);
     }
   };
 

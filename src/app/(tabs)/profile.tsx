@@ -43,6 +43,7 @@ import {
   Crosshair,
   ShoppingCart,
   MessageSquare,
+  Heart,
 } from 'lucide-react-native';
 import { NexoraColors, Radius, Shadows } from '@/constants/theme';
 import { NexoraSwitch } from '@/components/common/NexoraSwitch';
@@ -356,6 +357,23 @@ export default function ProfileScreen() {
             <View style={{ flex: 1, marginLeft: 12 }}>
               <Text style={styles.menuLabel}>Notifications</Text>
               <Text style={styles.menuSubLabel}>Booking alerts, order updates &amp; messages</Text>
+            </View>
+            <ChevronRight size={18} color="#94a3b8" />
+          </TouchableOpacity>
+
+          <View style={styles.menuDivider} />
+
+          <TouchableOpacity
+            style={styles.menuRow}
+            onPress={() => router.push('/(tabs)/saved' as any)}
+            activeOpacity={0.7}
+          >
+            <View style={[styles.menuIconBox, { backgroundColor: '#fef2f2' }]}>
+              <Heart size={18} color="#ef4444" />
+            </View>
+            <View style={{ flex: 1, marginLeft: 12 }}>
+              <Text style={styles.menuLabel}>Saved Listings</Text>
+              <Text style={styles.menuSubLabel}>Favorite services, products &amp; pros</Text>
             </View>
             <ChevronRight size={18} color="#94a3b8" />
           </TouchableOpacity>

@@ -42,6 +42,7 @@ import { CustomerProviderDetailSkeleton } from '@/components/common/NexoraShimme
 import { ReviewsSection } from '@/components/common/ReviewsSection';
 import { customerAuthService } from '@/services/customerAuthService';
 import { chatService } from '@/services/chatService';
+import { favoriteService } from '@/services/favoriteService';
 
 
 export default function ProviderPublicProfileScreen() {
@@ -53,6 +54,15 @@ export default function ProviderPublicProfileScreen() {
   const [services, setServices] = useState<ServiceOffering[]>([]);
   const [loading, setLoading] = useState(true);
   const [isSaved, setIsSaved] = useState(false);
+
+  useEffect(() => {
+    if (!id) return;
+    customerAuthService.getToken().then((token) => {
+      if (token) {
+        favoriteService.checkFavorite('provider', String(id)).then(setIsSaved).catch(() => {});
+      }
+    });
+  }, [id]);
 
   useEffect(() => {
     let isMounted = true;
@@ -103,10 +113,24 @@ export default function ProviderPublicProfileScreen() {
     }
   };
 
-  const toggleSave = () => {
-    setIsSaved((prev) => !prev);
-    if (!isSaved) {
-      Alert.alert('Saved to Favorites', `${provider?.businessName} has been saved to your preferred providers list.`);
+  const toggleSave = async () => {
+    const targetId = (provider as any)?.userId || provider?._id || id;
+    if (!targetId) return;
+    const token = await customerAuthService.getToken();
+    if (!token) {
+      Alert.alert('Sign In Required', 'Please sign in to save preferred providers.', [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Sign In', onPress: () => router.push('/(auth)/login' as any) },
+      ]);
+      return;
+    }
+    const nextState = !isSaved;
+    setIsSaved(nextState);
+    try {
+      const saved = await favoriteService.toggleFavorite('provider', String(targetId));
+      setIsSaved(saved);
+    } catch {
+      setIsSaved(!nextState);
     }
   };
 

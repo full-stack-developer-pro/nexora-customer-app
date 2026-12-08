@@ -45,6 +45,7 @@ import { ReviewsSection } from '@/components/common/ReviewsSection';
 import { useCart } from '@/context/CartContext';
 import { customerAuthService } from '@/services/customerAuthService';
 import { chatService } from '@/services/chatService';
+import { favoriteService } from '@/services/favoriteService';
 
 const { width } = Dimensions.get('window');
 const CAROUSEL_HEIGHT = Math.min(width * 0.85, 340);
@@ -72,6 +73,15 @@ export default function ProductDetailScreen() {
   const [loading, setLoading] = useState(true);
   const [activeImageIndex, setActiveImageIndex] = useState(0);
   const [isSaved, setIsSaved] = useState(false);
+
+  useEffect(() => {
+    if (!id) return;
+    customerAuthService.getToken().then((token) => {
+      if (token) {
+        favoriteService.checkFavorite('product', String(id)).then(setIsSaved).catch(() => {});
+      }
+    });
+  }, [id]);
   const [quantity, setQuantity] = useState(1);
   const [purchaseModalVisible, setPurchaseModalVisible] = useState(false);
 
@@ -114,10 +124,23 @@ export default function ProductDetailScreen() {
     }
   };
 
-  const toggleSave = () => {
-    setIsSaved((prev) => !prev);
-    if (!isSaved) {
-      Alert.alert('Saved to Wishlist', 'This item has been added to your saved products.');
+  const toggleSave = async () => {
+    if (!id) return;
+    const token = await customerAuthService.getToken();
+    if (!token) {
+      Alert.alert('Sign In Required', 'Please sign in to save products to your wishlist.', [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Sign In', onPress: () => router.push('/(auth)/login' as any) },
+      ]);
+      return;
+    }
+    const nextState = !isSaved;
+    setIsSaved(nextState);
+    try {
+      const saved = await favoriteService.toggleFavorite('product', String(id));
+      setIsSaved(saved);
+    } catch {
+      setIsSaved(!nextState);
     }
   };
 
