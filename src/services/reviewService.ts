@@ -47,6 +47,14 @@ export const reviewService = {
     const res: any = await apiClient.post(`/reviews/order/${orderId}`, { rating, comment });
     return res?.data || res;
   },
+
+  getMyReviews: async (
+    page = 1,
+    limit = 15
+  ): Promise<{ reviews: ReviewItem[]; pagination: { page: number; limit: number; total: number; pages: number } }> => {
+    const res: any = await apiClient.get('/reviews/my-reviews', { params: { page, limit } });
+    return res?.data || res;
+  },
 };
 
 export default reviewService;

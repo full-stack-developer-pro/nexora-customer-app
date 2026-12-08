@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   View,
   Text,
@@ -50,6 +51,7 @@ import { NexoraSwitch } from '@/components/common/NexoraSwitch';
 import { useAuth } from '@/context/AuthContext';
 import { useLocation, CustomerLocation } from '@/context/LocationContext';
 import { useCart } from '@/context/CartContext';
+import notificationService from '@/services/notificationService';
 
 export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
@@ -67,6 +69,27 @@ export default function ProfileScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
+
+  useEffect(() => {
+    AsyncStorage.getItem('nexora_push_alerts_enabled')
+      .then((val) => {
+        if (val === 'false') setNotificationsEnabled(false);
+      })
+      .catch(() => {});
+  }, []);
+
+  const handleToggleNotifications = async (enabled: boolean) => {
+    setNotificationsEnabled(enabled);
+    await AsyncStorage.setItem('nexora_push_alerts_enabled', enabled ? 'true' : 'false').catch(() => {});
+    if (enabled) {
+      await notificationService.registerDeviceForPushNotifications();
+    } else {
+      const savedToken = await AsyncStorage.getItem('nexora_expo_push_token').catch(() => null);
+      if (savedToken) {
+        await notificationService.removePushToken(savedToken).catch(() => {});
+      }
+    }
+  };
 
   // Edit Profile Modal State
   const [editModalVisible, setEditModalVisible] = useState(false);
@@ -423,9 +446,7 @@ export default function ProfileScreen() {
 
           <TouchableOpacity
             style={styles.menuRow}
-            onPress={() =>
-              Alert.alert('Reviews & Feedback', 'Your completed service reviews will be visible here once you book your first pro.')
-            }
+            onPress={() => router.push('/(tabs)/my-reviews' as any)}
             activeOpacity={0.7}
           >
             <View style={[styles.menuIconBox, { backgroundColor: '#fffbeb' }]}>
@@ -455,7 +476,7 @@ export default function ProfileScreen() {
             </View>
             <NexoraSwitch
               value={notificationsEnabled}
-              onValueChange={setNotificationsEnabled}
+              onValueChange={handleToggleNotifications}
             />
           </View>
 

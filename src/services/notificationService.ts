@@ -2,6 +2,7 @@ import { Platform } from 'react-native';
 import Constants, { ExecutionEnvironment } from 'expo-constants';
 import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { apiClient } from './api';
 
 export interface NotificationItem {
@@ -99,6 +100,7 @@ export const notificationService = {
       );
       const token = tokenRes?.data;
       if (token) {
+        await AsyncStorage.setItem('nexora_expo_push_token', token).catch(() => {});
         await notificationService.registerPushToken(token);
         return token;
       }
