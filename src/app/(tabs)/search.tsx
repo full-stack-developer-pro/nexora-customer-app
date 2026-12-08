@@ -408,14 +408,25 @@ export default function BrowseScreen() {
           return false;
         }
 
+        // Min Rating
+        if (minRating > 0) {
+          const rating = Number(p.rating || p.seller?.rating || 0);
+          if (rating < minRating) return false;
+        }
+
         return true;
       })
       .sort((a, b) => {
         if (sortOption === 'price_asc') return a.price - b.price;
         if (sortOption === 'price_desc') return b.price - a.price;
+        if (sortOption === 'rating') {
+          const rA = Number(a.rating || a.seller?.rating || 0);
+          const rB = Number(b.rating || b.seller?.rating || 0);
+          return rB - rA;
+        }
         return 0;
       });
-  }, [products, searchQuery, selectedTrade, activeCategoryFilters, inStockOnly, sortOption]);
+  }, [products, searchQuery, selectedTrade, activeCategoryFilters, inStockOnly, minRating, sortOption]);
 
   const customerLat = activeLocation?.latitude || 30.7138;
   const customerLng = activeLocation?.longitude || 76.6896;
