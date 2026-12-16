@@ -46,6 +46,7 @@ import {
 import { customerAuthService } from '@/services/customerAuthService';
 import { chatService } from '@/services/chatService';
 import { favoriteService } from '@/services/favoriteService';
+import quoteService from '@/services/quoteService';
 import { bookingService } from '@/services/bookingService';
 import { useLocation } from '@/context/LocationContext';
 import { useAuth } from '@/context/AuthContext';
@@ -97,6 +98,10 @@ export default function ServiceDetailScreen() {
   }, [id]);
   const [selectedTierIndex, setSelectedTierIndex] = useState(0);
   const [bookingModalVisible, setBookingModalVisible] = useState(false);
+  const [quoteModalVisible, setQuoteModalVisible] = useState(false);
+  const [quoteDescription, setQuoteDescription] = useState('');
+  const [quotePreferredDate, setQuotePreferredDate] = useState('Flexible / This Week');
+  const [isSubmittingQuote, setIsSubmittingQuote] = useState(false);
 
   // Service Booking Sheet States
   const [selectedDateIndex, setSelectedDateIndex] = useState(0);
@@ -209,6 +214,49 @@ export default function ServiceDetailScreen() {
       setIsSaved(saved);
     } catch {
       setIsSaved(!nextState);
+    }
+  };
+
+  const handleSubmitQuoteRequest = async () => {
+    if (!service || isSubmittingQuote) return;
+    const token = await customerAuthService.getToken();
+    if (!token) {
+      setQuoteModalVisible(false);
+      Alert.alert('Sign In Required', 'Please sign in to request a custom quote.', [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Sign In', onPress: () => router.push('/(auth)/login' as any) },
+      ]);
+      return;
+    }
+    if (quoteDescription.trim().length < 5) {
+      Alert.alert('Description Required', 'Please describe the job scope (at least 5 characters).');
+      return;
+    }
+    setIsSubmittingQuote(true);
+    try {
+      await quoteService.createQuoteRequest({
+        serviceId: service._id,
+        description: quoteDescription.trim(),
+        preferredDate: quotePreferredDate.trim() || 'Flexible',
+        serviceAddress: {
+          label: activeLocation?.label || 'Home',
+          street: (activeLocation as any)?.address || activeLocation?.street || '',
+          city: activeLocation?.city || 'Mohali',
+          state: activeLocation?.state || 'PB',
+          zipCode: activeLocation?.zipCode || '',
+        },
+      });
+      setQuoteModalVisible(false);
+      setQuoteDescription('');
+      Alert.alert(
+        'Quote Request Sent',
+        'Your request has been sent to the provider. You will be notified as soon as they send a custom quote.',
+        [{ text: 'View My Quotes', onPress: () => router.push('/(tabs)/bookings' as any) }]
+      );
+    } catch (err: any) {
+      Alert.alert('Request Failed', err?.message || 'Could not submit quote request.');
+    } finally {
+      setIsSubmittingQuote(false);
     }
   };
 
@@ -727,7 +775,9 @@ export default function ServiceDetailScreen() {
               : 'Marketplace Rate'}
           </Text>
           <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 4 }}>
-            <Text style={styles.bottomBarPrice}>${activeDisplayPrice}</Text>
+            <Text style={styles.bottomBarPrice}>
+              {service.pricingType === 'custom_quote' ? 'Custom Quote' : `$${activeDisplayPrice}`}
+            </Text>
             {service.pricingType === 'hourly' && (
               <Text style={styles.bottomBarHourlyUnit}>/ hr</Text>
             )}
@@ -736,11 +786,17 @@ export default function ServiceDetailScreen() {
 
         <TouchableOpacity
           style={styles.bookNowPrimaryBtn}
-          onPress={() => setBookingModalVisible(true)}
+          onPress={() =>
+            service.pricingType === 'custom_quote'
+              ? setQuoteModalVisible(true)
+              : setBookingModalVisible(true)
+          }
           activeOpacity={0.88}
         >
           <Calendar size={18} color="#ffffff" style={{ marginRight: 6 }} />
-          <Text style={styles.bookNowPrimaryBtnText}>Book Service</Text>
+          <Text style={styles.bookNowPrimaryBtnText}>
+            {service.pricingType === 'custom_quote' ? 'Request Quote' : 'Book Service'}
+          </Text>
         </TouchableOpacity>
       </View>
 
@@ -1011,6 +1067,102 @@ export default function ServiceDetailScreen() {
                         Confirm Booking • ${(Number(activeDisplayPrice) + Number((Number(activeDisplayPrice) * 0.10).toFixed(2)) + (isEmergencyBooking ? 15 : 0)).toFixed(2)}
                       </Text>
                     </>
+                  )}
+                </TouchableOpacity>
+              </View>
+            </View>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
+
+      {/* Request Custom Quote Modal */}
+      <Modal
+        visible={quoteModalVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setQuoteModalVisible(false)}
+      >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          style={styles.modalBackdrop}
+        >
+          <View style={styles.modalBackdropDismiss}>
+            <TouchableWithoutFeedback onPress={() => setQuoteModalVisible(false)}>
+              <View style={StyleSheet.absoluteFill} />
+            </TouchableWithoutFeedback>
+
+            <View style={[styles.bookingModalContent, { paddingBottom: Math.max(insets.bottom, 20) }]}>
+              <View style={styles.bookingSheetHeader}>
+                <View style={styles.modalDragHandle} />
+                <View style={styles.sheetTitleRow}>
+                  <View style={{ flex: 1, paddingRight: 12 }}>
+                    <Text style={styles.bookingSheetTitle}>Request Custom Quote</Text>
+                    <Text style={styles.bookingSheetSubtitle} numberOfLines={1}>
+                      {service.title}
+                    </Text>
+                  </View>
+                  <TouchableOpacity
+                    style={styles.sheetCloseBtn}
+                    onPress={() => setQuoteModalVisible(false)}
+                  >
+                    <X size={20} color="#64748b" />
+                  </TouchableOpacity>
+                </View>
+              </View>
+
+              <View style={{ padding: 16, gap: 12 }}>
+                <Text style={{ fontSize: 13, fontWeight: '700', color: '#0f172a' }}>
+                  Describe your job & requirements
+                </Text>
+                <TextInput
+                  style={{
+                    minHeight: 96,
+                    borderRadius: 12,
+                    borderWidth: 1,
+                    borderColor: '#cbd5e1',
+                    padding: 12,
+                    fontSize: 14,
+                    color: '#0f172a',
+                    textAlignVertical: 'top',
+                    backgroundColor: '#f8fafc',
+                  }}
+                  placeholder="Explain the issue, measurements, or scope so the pro can send an accurate quote..."
+                  placeholderTextColor="#94a3b8"
+                  multiline
+                  value={quoteDescription}
+                  onChangeText={setQuoteDescription}
+                />
+
+                <Text style={{ fontSize: 13, fontWeight: '700', color: '#0f172a' }}>
+                  Preferred Date / Timeline
+                </Text>
+                <TextInput
+                  style={{
+                    borderRadius: 12,
+                    borderWidth: 1,
+                    borderColor: '#cbd5e1',
+                    paddingHorizontal: 12,
+                    paddingVertical: 10,
+                    fontSize: 14,
+                    color: '#0f172a',
+                    backgroundColor: '#f8fafc',
+                  }}
+                  placeholder="e.g. This weekend, or Flexible"
+                  placeholderTextColor="#94a3b8"
+                  value={quotePreferredDate}
+                  onChangeText={setQuotePreferredDate}
+                />
+
+                <TouchableOpacity
+                  style={[styles.confirmBookingBtn, { marginTop: 6 }]}
+                  onPress={handleSubmitQuoteRequest}
+                  disabled={isSubmittingQuote}
+                  activeOpacity={0.88}
+                >
+                  {isSubmittingQuote ? (
+                    <ActivityIndicator color="#ffffff" size="small" />
+                  ) : (
+                    <Text style={styles.confirmBookingBtnText}>Submit Quote Request</Text>
                   )}
                 </TouchableOpacity>
               </View>

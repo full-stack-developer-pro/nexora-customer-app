@@ -50,6 +50,7 @@ import { CustomerBookingCardSkeleton } from '@/components/common/NexoraShimmer';
 import { bookingService } from '@/services/bookingService';
 import { useCart } from '@/context/CartContext';
 import { chatService } from '@/services/chatService';
+import quoteService, { CustomerQuoteRequest } from '@/services/quoteService';
 
 const isExpoGo = Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
 
@@ -77,7 +78,7 @@ export type BookingStatus =
   | 'completed'
   | 'cancelled';
 
-export type BookingTab = 'active' | 'completed' | 'cancelled';
+export type BookingTab = 'active' | 'quotes' | 'completed' | 'cancelled';
 
 export interface BookingTechnician {
   _id: string;
@@ -361,6 +362,8 @@ export default function BookingsScreen() {
 
   const [activeTab, setActiveTab] = useState<BookingTab>('active');
   const [bookings, setBookings] = useState<CustomerBooking[]>([]);
+  const [quotes, setQuotes] = useState<CustomerQuoteRequest[]>([]);
+  const [acceptingQuoteId, setAcceptingQuoteId] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [loading, setLoading] = useState(true);
   const [payingBookingId, setPayingBookingId] = useState<string | null>(null);
@@ -382,10 +385,15 @@ export default function BookingsScreen() {
 
   const fetchBookings = useCallback(async () => {
     try {
-      const data = await bookingService.getCustomerBookings(activeTab);
+      const bookingTabParam = activeTab === 'quotes' ? 'active' : activeTab;
+      const [data, quoteRes] = await Promise.all([
+        bookingService.getCustomerBookings(bookingTabParam),
+        quoteService.getMyQuotes(1, 30).catch(() => ({ quotes: [] })),
+      ]);
       if (Array.isArray(data)) {
         setBookings(data);
       }
+      setQuotes(quoteRes.quotes || []);
     } catch (err) {
       console.warn('Error fetching customer bookings:', err);
     } finally {
@@ -698,6 +706,16 @@ export default function BookingsScreen() {
           </TouchableOpacity>
 
           <TouchableOpacity
+            style={[styles.segmentButton, activeTab === 'quotes' && styles.segmentButtonActive]}
+            onPress={() => setActiveTab('quotes')}
+            activeOpacity={0.8}
+          >
+            <Text style={[styles.segmentButtonText, activeTab === 'quotes' && styles.segmentButtonTextActive]}>
+              Quotes ({quotes.length})
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
             style={[styles.segmentButton, activeTab === 'completed' && styles.segmentButtonActive]}
             onPress={() => setActiveTab('completed')}
             activeOpacity={0.8}
@@ -803,6 +821,126 @@ export default function BookingsScreen() {
             <CustomerBookingCardSkeleton />
             <CustomerBookingCardSkeleton />
           </View>
+        ) : activeTab === 'quotes' ? (
+          quotes.length === 0 ? (
+            <View style={styles.emptyContainer}>
+              <View style={styles.emptyIconCircle}>
+                <FileText size={36} color={NexoraColors.primary} />
+              </View>
+              <Text style={styles.emptyTitle}>No Quote Requests Yet</Text>
+              <Text style={{ fontSize: 13, color: '#64748b', textAlign: 'center', marginTop: 6, lineHeight: 19 }}>
+                Browse services with Custom Quote pricing to request an estimate from a verified pro.
+              </Text>
+            </View>
+          ) : (
+            quotes.map((q) => {
+              const statusColors: Record<string, { bg: string; text: string; label: string }> = {
+                requested: { bg: '#fef3c7', text: '#b45309', label: 'Awaiting Quote' },
+                quoted: { bg: '#e0f2fe', text: '#0284c7', label: `Quoted $${Number(q.quotedPrice).toFixed(2)}` },
+                accepted: { bg: '#dcfce7', text: '#166534', label: 'Accepted' },
+                declined: { bg: '#fee2e2', text: '#991b1b', label: 'Declined' },
+                cancelled: { bg: '#f1f5f9', text: '#64748b', label: 'Cancelled' },
+              };
+              const pill = statusColors[q.status] || statusColors.requested;
+
+              return (
+                <View key={q._id} style={[styles.bookingCard, { padding: 16, gap: 10 }]}>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <Text style={{ fontSize: 12, fontWeight: '800', color: NexoraColors.primary }}>
+                      {q.quoteNumber}
+                    </Text>
+                    <View style={{ backgroundColor: pill.bg, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 }}>
+                      <Text style={{ fontSize: 11, fontWeight: '700', color: pill.text }}>{pill.label}</Text>
+                    </View>
+                  </View>
+
+                  <Text style={{ fontSize: 15, fontWeight: '800', color: '#0f172a' }}>
+                    {q.service?.title || 'Custom Service'}
+                  </Text>
+                  <Text style={{ fontSize: 12.5, color: '#64748b', fontWeight: '600' }}>
+                    Pro: {q.providerBusinessName || q.provider?.name || 'Service Pro'} • Preferred: {q.preferredDate}
+                  </Text>
+                  <Text style={{ fontSize: 13, color: '#334155', lineHeight: 18 }}>
+                    {q.description}
+                  </Text>
+
+                  {q.status === 'quoted' && (
+                    <View style={{ backgroundColor: '#f0f9ff', padding: 12, borderRadius: 12, borderWidth: 1, borderColor: '#bae6fd', gap: 6 }}>
+                      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <Text style={{ fontSize: 13, fontWeight: '700', color: '#0369a1' }}>Quoted Estimate</Text>
+                        <Text style={{ fontSize: 18, fontWeight: '800', color: '#0f172a' }}>
+                          ${Number(q.quotedPrice).toFixed(2)}
+                        </Text>
+                      </View>
+                      {q.estimatedDuration ? (
+                        <Text style={{ fontSize: 12, color: '#475569' }}>Timeline: {q.estimatedDuration}</Text>
+                      ) : null}
+                      {q.providerNotes ? (
+                        <Text style={{ fontSize: 12, color: '#334155' }}>Note: {q.providerNotes}</Text>
+                      ) : null}
+
+                      <View style={{ flexDirection: 'row', gap: 10, marginTop: 6 }}>
+                        <TouchableOpacity
+                          style={{ flex: 1, backgroundColor: '#f1f5f9', paddingVertical: 10, borderRadius: 10, alignItems: 'center' }}
+                          onPress={async () => {
+                            try {
+                              await quoteService.cancelQuote(q._id);
+                              await fetchBookings();
+                            } catch (err: any) {
+                              Alert.alert('Error', err?.message || 'Could not decline quote.');
+                            }
+                          }}
+                        >
+                          <Text style={{ fontSize: 13, fontWeight: '700', color: '#475569' }}>Decline</Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          style={{ flex: 2, backgroundColor: NexoraColors.primary, paddingVertical: 10, borderRadius: 10, alignItems: 'center' }}
+                          disabled={acceptingQuoteId === q._id}
+                          onPress={async () => {
+                            setAcceptingQuoteId(q._id);
+                            try {
+                              const res = await quoteService.acceptQuote(q._id);
+                              if (isExpoGo) {
+                                Alert.alert('Native Build Required', 'Stripe PaymentSheet requires a native APK/Dev build to complete payment.');
+                                return;
+                              }
+                              const initRes = await stripe.initPaymentSheet({
+                                merchantDisplayName: 'Nexora Marketplace',
+                                paymentIntentClientSecret: res.clientSecret,
+                              });
+                              if (initRes.error) {
+                                Alert.alert('Payment Setup Error', initRes.error.message);
+                                return;
+                              }
+                              const presentRes = await stripe.presentPaymentSheet();
+                              if (presentRes.error) {
+                                if (presentRes.error.code !== 'Canceled') {
+                                  Alert.alert('Payment Failed', presentRes.error.message);
+                                }
+                                return;
+                              }
+                              await bookingService.confirmBookingPayment(res.booking._id);
+                              Alert.alert('Quote Accepted!', `Booking #${res.booking.bookingNumber} is now confirmed & paid.`);
+                              setActiveTab('active');
+                              await fetchBookings();
+                            } catch (err: any) {
+                              Alert.alert('Error', err?.message || 'Could not accept quote.');
+                            } finally {
+                              setAcceptingQuoteId(null);
+                            }
+                          }}
+                        >
+                          <Text style={{ fontSize: 13, fontWeight: '800', color: '#ffffff' }}>
+                            {acceptingQuoteId === q._id ? 'Processing...' : 'Accept & Pay'}
+                          </Text>
+                        </TouchableOpacity>
+                      </View>
+                    </View>
+                  )}
+                </View>
+              );
+            })
+          )
         ) : displayedList.length === 0 ? (
           <View style={styles.emptyContainer}>
             <View style={styles.emptyIconCircle}>
