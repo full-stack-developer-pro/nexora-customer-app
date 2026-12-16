@@ -458,12 +458,12 @@ export const marketplaceService = {
         });
       }
       const data = res?.data || res?.categories;
-      if (Array.isArray(data) && data.length > 0) {
+      if (Array.isArray(data)) {
         return data;
       }
-      return DEFAULT_CATEGORIES;
+      return [];
     } catch {
-      return DEFAULT_CATEGORIES;
+      return [];
     }
   },
 
@@ -476,12 +476,12 @@ export const marketplaceService = {
         params: { status: 'active', limit: 30 },
       });
       const data = res?.data || res?.categories;
-      if (Array.isArray(data) && data.length > 0) {
+      if (Array.isArray(data)) {
         return data;
       }
-      return DEFAULT_PRODUCT_CATEGORIES;
+      return [];
     } catch {
-      return DEFAULT_PRODUCT_CATEGORIES;
+      return [];
     }
   },
 
@@ -648,12 +648,9 @@ export const marketplaceService = {
       if (data && data._id) {
         return data;
       }
-      // Fallback search in default services for mock/offline resilience
-      const fallback = DEFAULT_SERVICES.find((s) => s._id === id);
-      return fallback || null;
+      return null;
     } catch {
-      const fallback = DEFAULT_SERVICES.find((s) => s._id === id);
-      return fallback || null;
+      return null;
     }
   },
 
@@ -667,12 +664,9 @@ export const marketplaceService = {
       if (data && data._id) {
         return data;
       }
-      // Fallback search in default products for mock/offline resilience
-      const fallback = DEFAULT_PRODUCTS.find((p) => p._id === id);
-      return fallback || null;
+      return null;
     } catch {
-      const fallback = DEFAULT_PRODUCTS.find((p) => p._id === id);
-      return fallback || null;
+      return null;
     }
   },
 
@@ -706,7 +700,7 @@ export const marketplaceService = {
           serviceArea: data.serviceArea || {},
           city: data.address?.city || 'Austin',
           state: data.address?.state || 'TX',
-          rating: Number(data.rating) || 4.9,
+          rating: (Number(data.reviewsCount) || 0) > 0 ? Number(data.rating || 0) : 0,
           reviewsCount: Number(data.reviewsCount) || 0,
           completedJobs: Number(data.completedJobs) || 0,
           verified: data.approvalStatus === 'approved' || data.verified === true,
@@ -714,35 +708,8 @@ export const marketplaceService = {
           hourlyRate: data.hourlyRate || 85,
         };
       }
-      // Fallback search in default providers for mock/offline resilience
-      const fallback = DEFAULT_PROVIDERS.find((p) => p._id === id || p.userId === id);
-      if (fallback) {
-        return {
-          ...fallback,
-          bio:
-            (fallback as any).bio ||
-            `${fallback.businessName} provides premium, verified trade craftsmanship across ${fallback.city}, ${fallback.state}. Fully licensed, insured, and background checked for homeowner safety.`,
-          specialties: (fallback as any).specialties || [fallback.trade, 'Emergency Diagnostic', 'System Repairs', 'Maintenance'],
-          experienceYears: (fallback as any).experienceYears || 8,
-          address: { city: fallback.city, state: fallback.state },
-          serviceArea: { radiusMiles: 25, cities: [fallback.city, 'Round Rock', 'Cedar Park'] },
-        };
-      }
       return null;
     } catch {
-      const fallback = DEFAULT_PROVIDERS.find((p) => p._id === id || p.userId === id);
-      if (fallback) {
-        return {
-          ...fallback,
-          bio:
-            (fallback as any).bio ||
-            `${fallback.businessName} provides premium, verified trade craftsmanship across ${fallback.city}, ${fallback.state}. Fully licensed, insured, and background checked for homeowner safety.`,
-          specialties: (fallback as any).specialties || [fallback.trade, 'Emergency Diagnostic', 'System Repairs', 'Maintenance'],
-          experienceYears: (fallback as any).experienceYears || 8,
-          address: { city: fallback.city, state: fallback.state },
-          serviceArea: { radiusMiles: 25, cities: [fallback.city, 'Round Rock', 'Cedar Park'] },
-        };
-      }
       return null;
     }
   },
@@ -756,19 +723,12 @@ export const marketplaceService = {
         params: { provider: providerId, limit: 10 },
       });
       const data = res?.data;
-      if (Array.isArray(data) && data.length > 0) {
+      if (Array.isArray(data)) {
         return data;
       }
-      // Fallback matching in default services
-      const filtered = DEFAULT_SERVICES.filter(
-        (s) => s.provider?._id === providerId || (s.provider as any)?.userId === providerId
-      );
-      return filtered.length > 0 ? filtered : DEFAULT_SERVICES.slice(0, 2);
+      return [];
     } catch {
-      const filtered = DEFAULT_SERVICES.filter(
-        (s) => s.provider?._id === providerId || (s.provider as any)?.userId === providerId
-      );
-      return filtered.length > 0 ? filtered : DEFAULT_SERVICES.slice(0, 2);
+      return [];
     }
   },
 };

@@ -268,20 +268,10 @@ export const bookingService = {
       if (Array.isArray(data)) {
         return data;
       }
-      return DEFAULT_BOOKINGS.filter((b) => {
-        if (tab === 'active') return ['confirmed', 'dispatched', 'en_route', 'on_site'].includes(b.status);
-        if (tab === 'completed') return b.status === 'completed';
-        if (tab === 'cancelled') return b.status === 'cancelled';
-        return true;
-      });
+      return [];
     } catch (err: any) {
-      console.warn('Failed to fetch customer bookings, using fallback data:', err?.message || err);
-      return DEFAULT_BOOKINGS.filter((b) => {
-        if (tab === 'active') return ['confirmed', 'dispatched', 'en_route', 'on_site'].includes(b.status);
-        if (tab === 'completed') return b.status === 'completed';
-        if (tab === 'cancelled') return b.status === 'cancelled';
-        return true;
-      });
+      console.warn('Failed to fetch customer bookings:', err?.message || err);
+      return [];
     }
   },
 
@@ -294,8 +284,7 @@ export const bookingService = {
       return res?.data || null;
     } catch (err: any) {
       console.warn('Failed to fetch booking by id:', err?.message || err);
-      const fallback = DEFAULT_BOOKINGS.find((b) => b._id === id);
-      return fallback || null;
+      return null;
     }
   },
 
