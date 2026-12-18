@@ -37,6 +37,7 @@ interface LocationContextType {
 const STORAGE_ACTIVE_LOCATION_KEY = '@nexora_customer_active_location';
 const STORAGE_SAVED_ADDRESSES_KEY = '@nexora_customer_saved_addresses';
 const STORAGE_SEARCH_RADIUS_KEY = '@nexora_customer_search_radius';
+const STORAGE_LOCATION_PROMPTED_KEY = '@nexora_customer_location_auto_prompted';
 
 // Helper to verify 24-char hex MongoDB ObjectId
 const isMongoId = (id?: string): boolean => Boolean(id && /^[0-9a-fA-F]{24}$/.test(id));
@@ -81,9 +82,12 @@ export const LocationProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           if (!isNaN(parsed) && parsed > 0) setSearchRadiusState(parsed);
         }
 
+        let hasCachedLocation = false;
         if (savedActive) {
           try {
-            setActiveLocationState(JSON.parse(savedActive));
+            const parsedActive = JSON.parse(savedActive);
+            setActiveLocationState(parsedActive);
+            hasCachedLocation = Boolean(parsedActive?.formattedAddress);
           } catch {
             setActiveLocationState(null);
           }
@@ -141,6 +145,13 @@ export const LocationProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           setPermissionStatus('granted');
         } else if (perm.status === 'denied') {
           setPermissionStatus('denied');
+        } else if (perm.status === 'undetermined' && !hasCachedLocation) {
+          // Industry standard: prompt once on first launch when no location is set yet
+          const alreadyPrompted = await AsyncStorage.getItem(STORAGE_LOCATION_PROMPTED_KEY);
+          if (!alreadyPrompted) {
+            await AsyncStorage.setItem(STORAGE_LOCATION_PROMPTED_KEY, 'true');
+            void requestCurrentLocation(true);
+          }
         }
       } catch (err) {
         console.warn('Error loading cached location:', err);
@@ -152,17 +163,19 @@ export const LocationProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   }, []);
 
   // Request live device GPS location
-  const requestCurrentLocation = async (): Promise<CustomerLocation | null> => {
+  const requestCurrentLocation = async (silentOnDeny = false): Promise<CustomerLocation | null> => {
     setIsLocating(true);
     try {
       const { status } = await Location.requestForegroundPermissionsAsync();
       if (status !== 'granted') {
         setPermissionStatus('denied');
-        Alert.alert(
-          'Location Permission Required',
-          'Please grant location access in device settings so Nexora can connect you with local vetted pros and hardware in your area.',
-          [{ text: 'OK' }]
-        );
+        if (!silentOnDeny) {
+          Alert.alert(
+            'Location Permission Required',
+            'Please grant location access in device settings so Nexora can connect you with local vetted pros and hardware in your area.',
+            [{ text: 'OK' }]
+          );
+        }
         return null;
       }
 

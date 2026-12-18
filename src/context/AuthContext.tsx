@@ -1,5 +1,7 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import customerAuthService, { CustomerUser } from '../services/customerAuthService';
+import notificationService from '../services/notificationService';
 
 interface AuthContextType {
   user: CustomerUser | null;
@@ -58,11 +60,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     initAuth();
   }, []);
 
+  const syncPushRegistration = async () => {
+    try {
+      const enabled = await AsyncStorage.getItem('nexora_push_alerts_enabled');
+      if (enabled === 'false') return;
+      await notificationService.registerDeviceForPushNotifications();
+    } catch {
+      // Non-blocking push registration
+    }
+  };
+
   const login = async (email: string, password: string): Promise<CustomerUser> => {
     setIsLoading(true);
     try {
       const res = await customerAuthService.login(email, password);
       setUser(res.user);
+      void syncPushRegistration();
       return res.user;
     } finally {
       setIsLoading(false);
@@ -74,6 +87,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       const res = await customerAuthService.register(payload);
       setUser(res.user);
+      void syncPushRegistration();
       return res.user;
     } finally {
       setIsLoading(false);
@@ -85,6 +99,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       const res = await customerAuthService.loginWithGoogle(idToken);
       setUser(res.user);
+      void syncPushRegistration();
       return res.user;
     } finally {
       setIsLoading(false);
