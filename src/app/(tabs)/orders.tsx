@@ -31,9 +31,11 @@ import {
   Search,
   X,
   Star,
+  AlertTriangle,
 } from 'lucide-react-native';
 import orderService, { ProductOrder } from '@/services/orderService';
 import reviewService from '@/services/reviewService';
+import { OpenDisputeModal } from '@/components/disputes/OpenDisputeModal';
 import { API_BASE_URL } from '@/services/api';
 import { useCart } from '@/context/CartContext';
 import { CustomerBookingCardSkeleton } from '@/components/common/NexoraShimmer';
@@ -71,6 +73,7 @@ export default function CustomerOrdersScreen() {
   const [reviewStars, setReviewStars] = useState(5);
   const [reviewComment, setReviewComment] = useState('');
   const [submittingReview, setSubmittingReview] = useState(false);
+  const [disputeOrder, setDisputeOrder] = useState<ProductOrder | null>(null);
 
   const handleSubmitOrderReview = async () => {
     if (!ratingOrder) return;
@@ -444,11 +447,46 @@ export default function CustomerOrdersScreen() {
                     </Text>
                   </TouchableOpacity>
                 )}
+
+                {['paid', 'paid_out'].includes(order.pricing?.paymentStatus) && (
+                  <TouchableOpacity
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: 6,
+                      paddingVertical: 9,
+                      marginTop: 8,
+                      borderRadius: 10,
+                      backgroundColor: '#fef2f2',
+                      borderWidth: 1,
+                      borderColor: '#fecaca',
+                    }}
+                    onPress={() => setDisputeOrder(order)}
+                  >
+                    <AlertTriangle size={14} color="#dc2626" />
+                    <Text style={{ fontSize: 12, fontWeight: '700', color: '#dc2626' }}>
+                      Request Refund / Open Dispute
+                    </Text>
+                  </TouchableOpacity>
+                )}
               </View>
             );
           })
         )}
       </ScrollView>
+
+      {disputeOrder && (
+        <OpenDisputeModal
+          visible={Boolean(disputeOrder)}
+          onClose={() => setDisputeOrder(null)}
+          targetType="order"
+          targetId={disputeOrder._id}
+          referenceNumber={disputeOrder.orderNumber}
+          paidTotal={Number(disputeOrder.pricing?.total || 0)}
+          onSuccess={fetchOrders}
+        />
+      )}
 
       {/* Rate Order Modal */}
       <Modal

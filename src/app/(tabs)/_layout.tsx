@@ -64,6 +64,12 @@ export default function TabsLayout() {
           title: 'My Reviews',
         }}
       />
+      <Tabs.Screen
+        name="disputes"
+        options={{
+          title: 'Disputes',
+        }}
+      />
     </Tabs>
   );
 }

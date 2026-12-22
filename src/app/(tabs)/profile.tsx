@@ -35,6 +35,7 @@ import {
   CalendarCheck,
   Package,
   Star,
+  AlertTriangle,
   Bell,
   Headphones,
   FileText,
@@ -455,6 +456,23 @@ export default function ProfileScreen() {
             <View style={{ flex: 1, marginLeft: 12 }}>
               <Text style={styles.menuLabel}>My Reviews & Ratings</Text>
               <Text style={styles.menuSubLabel}>Feedback left for service pros</Text>
+            </View>
+            <ChevronRight size={18} color="#94a3b8" />
+          </TouchableOpacity>
+
+          <View style={styles.menuDivider} />
+
+          <TouchableOpacity
+            style={styles.menuRow}
+            onPress={() => router.push('/(tabs)/disputes' as any)}
+            activeOpacity={0.7}
+          >
+            <View style={[styles.menuIconBox, { backgroundColor: '#fef2f2' }]}>
+              <AlertTriangle size={18} color="#dc2626" />
+            </View>
+            <View style={{ flex: 1, marginLeft: 12 }}>
+              <Text style={styles.menuLabel}>Disputes &amp; Refunds</Text>
+              <Text style={styles.menuSubLabel}>Track refund requests &amp; resolutions</Text>
             </View>
             <ChevronRight size={18} color="#94a3b8" />
           </TouchableOpacity>

@@ -76,6 +76,8 @@ export default function RootLayout() {
         router.push('/(tabs)/orders' as any);
       } else if (data.screen === 'bookings') {
         router.push('/(tabs)/bookings' as any);
+      } else if (data.screen === 'disputes') {
+        router.push('/(tabs)/disputes' as any);
       } else {
         router.push('/(tabs)/notifications' as any);
       }

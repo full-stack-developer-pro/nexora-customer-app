@@ -27,6 +27,7 @@ import {
   MessageSquare,
   CheckCircle2,
   AlertCircle,
+  AlertTriangle,
   XCircle,
   X,
   Star,
@@ -48,6 +49,7 @@ import { NexoraColors, Radius, Shadows } from '@/constants/theme';
 import { NexoraLogo } from '@/components/common/NexoraLogo';
 import { CustomerBookingCardSkeleton } from '@/components/common/NexoraShimmer';
 import { bookingService } from '@/services/bookingService';
+import { OpenDisputeModal } from '@/components/disputes/OpenDisputeModal';
 import { useCart } from '@/context/CartContext';
 import { chatService } from '@/services/chatService';
 import quoteService, { CustomerQuoteRequest } from '@/services/quoteService';
@@ -382,6 +384,7 @@ export default function BookingsScreen() {
   const [selectedReviewBooking, setSelectedReviewBooking] = useState<CustomerBooking | null>(null);
   const [reviewRating, setReviewRating] = useState(5);
   const [reviewFeedback, setReviewFeedback] = useState('');
+  const [disputeBooking, setDisputeBooking] = useState<CustomerBooking | null>(null);
 
   const fetchBookings = useCallback(async () => {
     try {
@@ -1289,6 +1292,19 @@ export default function BookingsScreen() {
                         <FileText size={13} color={NexoraColors.primary} />
                         <Text style={styles.invoiceBtnOutlineText}>Receipt</Text>
                       </TouchableOpacity>
+
+                      {['paid', 'paid_out'].includes(item.pricing?.paymentStatus) && (
+                        <TouchableOpacity
+                          style={[styles.invoiceBtnOutline, { borderColor: '#fecaca', backgroundColor: '#fef2f2' }]}
+                          onPress={() => setDisputeBooking(item)}
+                          activeOpacity={0.85}
+                        >
+                          <AlertTriangle size={13} color="#dc2626" />
+                          <Text style={[styles.invoiceBtnOutlineText, { color: '#dc2626' }]}>
+                            Dispute
+                          </Text>
+                        </TouchableOpacity>
+                      )}
                     </>
                   ) : (
                     <TouchableOpacity
@@ -1494,6 +1510,18 @@ export default function BookingsScreen() {
       </Modal>
 
       {/* ===================== RATE & REVIEW MODAL ===================== */}
+      {disputeBooking && (
+        <OpenDisputeModal
+          visible={Boolean(disputeBooking)}
+          onClose={() => setDisputeBooking(null)}
+          targetType="booking"
+          targetId={disputeBooking._id}
+          referenceNumber={disputeBooking.bookingNumber}
+          paidTotal={Number(disputeBooking.pricing?.total || 0)}
+          onSuccess={fetchBookings}
+        />
+      )}
+
       <Modal
         visible={reviewModalVisible}
         transparent
