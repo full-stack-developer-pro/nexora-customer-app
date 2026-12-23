@@ -158,6 +158,8 @@ export default function CustomerNotificationsScreen() {
       router.push('/(tabs)/orders' as any);
     } else if (screen === 'bookings') {
       router.push('/(tabs)/bookings' as any);
+    } else if (screen === 'disputes') {
+      router.push('/(tabs)/disputes' as any);
     }
   };
 
