@@ -122,6 +122,7 @@ export default function ServiceDetailScreen() {
   );
   const [liveSlots, setLiveSlots] = useState(TIME_SLOTS);
   const [loadingSlots, setLoadingSlots] = useState(false);
+  const [slotNotice, setSlotNotice] = useState<string | null>(null);
 
   const bookingDates = useMemo(() => {
     const dates = [];
@@ -154,14 +155,30 @@ export default function ServiceDetailScreen() {
       .then((res: any) => {
         if (cancelled) return;
         const slots = res?.data?.slots || res?.slots;
+        const isBlocked = Boolean(res?.data?.isBlocked ?? res?.isBlocked);
+        const isDayOff = Boolean(res?.data?.isDayOff ?? res?.isDayOff);
         if (Array.isArray(slots) && slots.length > 0) {
           setLiveSlots(slots);
           const firstOpen = slots.findIndex((s: any) => s.available);
           setSelectedTimeSlotIndex(firstOpen);
+          if (isBlocked) {
+            setSlotNotice('Provider is unavailable on this date. Please choose another date or enable Priority Urgent Dispatch.');
+          } else if (isDayOff) {
+            setSlotNotice('Provider does not operate on this day. Please pick another date or enable Priority Urgent Dispatch.');
+          } else if (firstOpen === -1) {
+            setSlotNotice('All standard arrival windows are booked for this date. Please pick another date or enable Priority Urgent Dispatch.');
+          } else if (slots.some((s: any) => !s.available)) {
+            setSlotNotice('Some windows are unavailable based on the provider’s schedule or existing bookings.');
+          } else {
+            setSlotNotice(null);
+          }
         }
       })
       .catch(() => {
-        if (!cancelled) setLiveSlots(TIME_SLOTS);
+        if (!cancelled) {
+          setLiveSlots(TIME_SLOTS);
+          setSlotNotice(null);
+        }
       })
       .finally(() => {
         if (!cancelled) setLoadingSlots(false);
@@ -923,6 +940,38 @@ export default function ServiceDetailScreen() {
                   <Text style={styles.sheetSectionLabel}>2. Preferred Arrival Window</Text>
                   {loadingSlots && <ActivityIndicator size="small" color="#084e8a" />}
                 </View>
+                {slotNotice && (
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 8,
+                      backgroundColor: selectedTimeSlotIndex === -1 ? '#fef2f2' : '#eff6ff',
+                      borderWidth: 1,
+                      borderColor: selectedTimeSlotIndex === -1 ? '#fecaca' : '#bfdbfe',
+                      borderRadius: 10,
+                      paddingHorizontal: 12,
+                      paddingVertical: 9,
+                      marginBottom: 10,
+                    }}
+                  >
+                    <AlertCircle
+                      size={15}
+                      color={selectedTimeSlotIndex === -1 ? '#dc2626' : '#084e8a'}
+                    />
+                    <Text
+                      style={{
+                        flex: 1,
+                        fontSize: 12,
+                        fontWeight: '600',
+                        color: selectedTimeSlotIndex === -1 ? '#991b1b' : '#1e3a8a',
+                        lineHeight: 17,
+                      }}
+                    >
+                      {slotNotice}
+                    </Text>
+                  </View>
+                )}
                 <View style={styles.timeSlotsGrid}>
                   {liveSlots.map((slot, idx) => {
                     const isSelected = selectedTimeSlotIndex === idx && slot.available;
