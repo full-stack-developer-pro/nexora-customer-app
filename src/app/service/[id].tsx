@@ -48,6 +48,7 @@ import { chatService } from '@/services/chatService';
 import { favoriteService } from '@/services/favoriteService';
 import quoteService from '@/services/quoteService';
 import { bookingService } from '@/services/bookingService';
+import { apiClient } from '@/services/api';
 import { useLocation } from '@/context/LocationContext';
 import { useAuth } from '@/context/AuthContext';
 import { useStripe } from '@stripe/stripe-react-native';
@@ -110,6 +111,18 @@ export default function ServiceDetailScreen() {
   const [bookingNotes, setBookingNotes] = useState('');
   const [isSubmittingBooking, setIsSubmittingBooking] = useState(false);
 
+  const TIME_SLOTS = useMemo(
+    () => [
+      { id: 't1', label: 'Morning', window: '9:00 AM - 11:30 AM', available: true, reason: '' },
+      { id: 't2', label: 'Midday', window: '12:00 PM - 2:30 PM', available: true, reason: '' },
+      { id: 't3', label: 'Afternoon', window: '3:00 PM - 5:30 PM', available: true, reason: '' },
+      { id: 't4', label: 'Evening', window: '6:00 PM - 8:00 PM', available: true, reason: '' },
+    ],
+    []
+  );
+  const [liveSlots, setLiveSlots] = useState(TIME_SLOTS);
+  const [loadingSlots, setLoadingSlots] = useState(false);
+
   const bookingDates = useMemo(() => {
     const dates = [];
     const now = new Date();
@@ -120,17 +133,44 @@ export default function ServiceDetailScreen() {
         i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : d.toLocaleDateString('en-US', { weekday: 'short' });
       const dateFormatted = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
       const fullDateString = `${dayLabel}, ${dateFormatted}, ${d.getFullYear()}`;
-      dates.push({ id: `d_${i}`, dayLabel, dateFormatted, fullDateString });
+      const yyyy = d.getFullYear();
+      const mm = String(d.getMonth() + 1).padStart(2, '0');
+      const dd = String(d.getDate()).padStart(2, '0');
+      const isoDate = `${yyyy}-${mm}-${dd}`;
+      dates.push({ id: `d_${i}`, dayLabel, dateFormatted, fullDateString, isoDate });
     }
     return dates;
   }, []);
 
-  const TIME_SLOTS = [
-    { id: 't1', label: 'Morning', window: '9:00 AM - 11:30 AM' },
-    { id: 't2', label: 'Midday', window: '12:00 PM - 2:30 PM' },
-    { id: 't3', label: 'Afternoon', window: '3:00 PM - 5:30 PM' },
-    { id: 't4', label: 'Evening', window: '6:00 PM - 8:00 PM' },
-  ];
+  useEffect(() => {
+    const providerId = service?.provider?._id;
+    const isoDate = bookingDates[selectedDateIndex]?.isoDate;
+    if (!bookingModalVisible || !providerId || !isoDate) return;
+
+    let cancelled = false;
+    setLoadingSlots(true);
+    apiClient
+      .get(`/providers/${providerId}/available-slots?date=${isoDate}`)
+      .then((res: any) => {
+        if (cancelled) return;
+        const slots = res?.data?.slots || res?.slots;
+        if (Array.isArray(slots) && slots.length > 0) {
+          setLiveSlots(slots);
+          const firstOpen = slots.findIndex((s: any) => s.available);
+          setSelectedTimeSlotIndex(firstOpen);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setLiveSlots(TIME_SLOTS);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingSlots(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [bookingModalVisible, selectedDateIndex, service?.provider?._id, bookingDates, TIME_SLOTS]);
 
   useEffect(() => {
     let isMounted = true;
@@ -269,8 +309,17 @@ export default function ServiceDetailScreen() {
       const city = activeLocation?.city || 'Mohali';
       const state = activeLocation?.state || 'Punjab';
       const zipCode = activeLocation?.zipCode || '160055';
+      const selectedSlot = liveSlots[selectedTimeSlotIndex];
+      if ((!selectedSlot || !selectedSlot.available) && !isEmergencyBooking) {
+        Alert.alert(
+          'Slot Unavailable',
+          'No standard arrival window is available for this date. Please choose another date or enable Priority Urgent Dispatch.'
+        );
+        setIsSubmittingBooking(false);
+        return;
+      }
       const selectedDate = bookingDates[selectedDateIndex]?.fullDateString || 'Today, Nov 24, 2026';
-      const selectedTime = TIME_SLOTS[selectedTimeSlotIndex]?.window || '9:00 AM - 11:30 AM';
+      const selectedTime = selectedSlot?.window || TIME_SLOTS[0].window;
 
       // 1. Create booking on backend and receive Stripe PaymentIntent
       const booking = await bookingService.createBooking({
@@ -870,15 +919,23 @@ export default function ServiceDetailScreen() {
                 </ScrollView>
 
                 {/* 2. Arrival Time Window */}
-                <Text style={styles.sheetSectionLabel}>2. Preferred Arrival Window</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <Text style={styles.sheetSectionLabel}>2. Preferred Arrival Window</Text>
+                  {loadingSlots && <ActivityIndicator size="small" color="#084e8a" />}
+                </View>
                 <View style={styles.timeSlotsGrid}>
-                  {TIME_SLOTS.map((slot, idx) => {
-                    const isSelected = selectedTimeSlotIndex === idx;
+                  {liveSlots.map((slot, idx) => {
+                    const isSelected = selectedTimeSlotIndex === idx && slot.available;
                     return (
                       <TouchableOpacity
                         key={slot.id}
-                        style={[styles.timeSlotCard, isSelected && styles.timeSlotCardSelected]}
-                        onPress={() => setSelectedTimeSlotIndex(idx)}
+                        style={[
+                          styles.timeSlotCard,
+                          isSelected && styles.timeSlotCardSelected,
+                          !slot.available && { opacity: 0.48, backgroundColor: '#f1f5f9', borderColor: '#e2e8f0' },
+                        ]}
+                        onPress={() => slot.available && setSelectedTimeSlotIndex(idx)}
+                        disabled={!slot.available}
                         activeOpacity={0.8}
                       >
                         <View style={styles.timeSlotHeader}>
@@ -889,7 +946,7 @@ export default function ServiceDetailScreen() {
                           {isSelected && <CheckCircle2 size={14} color="#084e8a" style={{ marginLeft: 'auto' }} />}
                         </View>
                         <Text style={[styles.timeSlotWindow, isSelected && styles.timeSlotWindowSelected]}>
-                          {slot.window}
+                          {slot.available ? slot.window : slot.reason || 'Unavailable'}
                         </Text>
                       </TouchableOpacity>
                     );
@@ -967,7 +1024,7 @@ export default function ServiceDetailScreen() {
                       <Clock size={13} color="#084e8a" />
                       <Text style={styles.summaryDetailLabel}>Arrival Window:</Text>
                       <Text style={styles.summaryDetailValue}>
-                        {TIME_SLOTS[selectedTimeSlotIndex]?.window}
+                        {liveSlots[selectedTimeSlotIndex]?.window || 'Urgent / Flexible'}
                       </Text>
                     </View>
 
