@@ -9,18 +9,57 @@ import {
   KeyboardAvoidingView,
   Platform,
   ActivityIndicator,
+  Image,
+  Alert,
+  ScrollView,
+  Modal,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as ImagePicker from 'expo-image-picker';
 import { io, Socket } from 'socket.io-client';
-import { ArrowLeft, Send, CheckCircle2, CheckCheck, Check } from 'lucide-react-native';
-import { NexoraColors } from '@/constants/theme';
+import {
+  ArrowLeft,
+  Send,
+  CheckCircle2,
+  CheckCheck,
+  Check,
+  Image as ImageIcon,
+  X,
+  Briefcase,
+  ChevronRight,
+} from 'lucide-react-native';
+import { NexoraColors, Shadows } from '@/constants/theme';
 import { API_BASE_URL } from '@/services/api';
 import { chatService, ChatConversation, ChatMessage } from '@/services/chatService';
 
+const QUICK_REPLIES = [
+  "What's your ETA?",
+  'Please share a photo',
+  'Sounds good, thanks!',
+];
+
 const formatMessageTime = (iso: string) =>
   new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+
+const getDateLabel = (iso: string) => {
+  const d = new Date(iso);
+  const now = new Date();
+  const isToday = d.toDateString() === now.toDateString();
+  if (isToday) return 'Today';
+  const yest = new Date(now);
+  yest.setDate(now.getDate() - 1);
+  if (d.toDateString() === yest.toDateString()) return 'Yesterday';
+  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+};
+
+const resolveImageUrl = (url?: string) => {
+  if (!url) return '';
+  if (url.startsWith('http://') || url.startsWith('https://')) return url;
+  const host = API_BASE_URL.replace(/\/api\/?$/, '');
+  return `${host}/${url.replace(/^\/+/, '')}`;
+};
 
 export default function CustomerChatThreadScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -31,6 +70,8 @@ export default function CustomerChatThreadScreen() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [currentUserId, setCurrentUserId] = useState<string>('');
   const [inputText, setInputText] = useState('');
+  const [pendingImageUri, setPendingImageUri] = useState<string | null>(null);
+  const [previewImageUrl, setPreviewImageUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [otherTyping, setOtherTyping] = useState(false);
@@ -101,24 +142,20 @@ export default function CustomerChatThreadScreen() {
           );
         });
       } catch {
-        // Ignore socket error
+        // Non-blocking
       }
     };
     connect();
     return () => {
       isMounted = false;
-      if (socketRef.current) {
-        socketRef.current.disconnect();
-        socketRef.current = null;
-      }
+      socketRef.current?.disconnect();
     };
   }, [id]);
 
   const handleTextChange = (text: string) => {
     setInputText(text);
     const recipientId = conversation?.otherParticipant?._id;
-    if (!socketRef.current || !recipientId || !id) return;
-
+    if (!socketRef.current || !recipientId) return;
     socketRef.current.emit('chat:typing', { recipientId, conversationId: id });
     if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
     typingTimeoutRef.current = setTimeout(() => {
@@ -126,26 +163,82 @@ export default function CustomerChatThreadScreen() {
     }, 1500);
   };
 
-  const handleSend = async () => {
-    const trimmed = inputText.trim();
-    if (!trimmed || !id || sending) return;
+  const handlePickPhoto = () => {
+    Alert.alert('Attach Photo', 'Choose an option to share a photo in chat', [
+      {
+        text: 'Camera',
+        onPress: async () => {
+          const perm = await ImagePicker.requestCameraPermissionsAsync();
+          if (!perm.granted) {
+            Alert.alert('Permission Needed', 'Please allow camera access to take a photo.');
+            return;
+          }
+          const res = await ImagePicker.launchCameraAsync({
+            mediaTypes: ['images'],
+            quality: 0.75,
+          });
+          if (!res.canceled && res.assets?.[0]?.uri) {
+            setPendingImageUri(res.assets[0].uri);
+          }
+        },
+      },
+      {
+        text: 'Photo Library',
+        onPress: async () => {
+          const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+          if (!perm.granted) {
+            Alert.alert('Permission Needed', 'Please allow photo library access.');
+            return;
+          }
+          const res = await ImagePicker.launchImageLibraryAsync({
+            mediaTypes: ['images'],
+            quality: 0.75,
+          });
+          if (!res.canceled && res.assets?.[0]?.uri) {
+            setPendingImageUri(res.assets[0].uri);
+          }
+        },
+      },
+      { text: 'Cancel', style: 'cancel' },
+    ]);
+  };
+
+  const handleSend = async (overrideText?: string) => {
+    const trimmed = (overrideText ?? inputText).trim();
+    const imgUri = pendingImageUri || undefined;
+    if ((!trimmed && !imgUri) || !id || sending) return;
 
     setSending(true);
-    setInputText('');
+    if (!overrideText) setInputText('');
+    setPendingImageUri(null);
+
     const recipientId = conversation?.otherParticipant?._id;
     if (socketRef.current && recipientId) {
       socketRef.current.emit('chat:stop_typing', { recipientId, conversationId: id });
     }
 
     try {
-      const sent = await chatService.sendMessage(String(id), trimmed);
+      const sent = await chatService.sendMessage(String(id), trimmed, imgUri);
       setMessages((prev) => (prev.some((m) => m._id === sent._id) ? prev : [...prev, sent]));
       setTimeout(() => flatListRef.current?.scrollToEnd({ animated: true }), 80);
     } catch (err) {
-      setInputText(trimmed);
+      if (!overrideText) setInputText(trimmed);
+      if (imgUri) setPendingImageUri(imgUri);
       console.warn('Send message error:', err);
     } finally {
       setSending(false);
+    }
+  };
+
+  const handleContextPress = () => {
+    const ctx = conversation?.context;
+    if (!ctx) return;
+    if (ctx.contextType === 'booking') router.push('/(tabs)/bookings' as any);
+    else if (ctx.contextType === 'order') router.push('/(tabs)/orders' as any);
+    else if (ctx.contextType === 'service' && ctx.contextId) {
+      router.push(`/service/${ctx.contextId}` as any);
+    } else if (ctx.contextType === 'product' && ctx.contextId) {
+      router.push(`/product/${ctx.contextId}` as any);
     }
   };
 
@@ -174,19 +267,30 @@ export default function CustomerChatThreadScreen() {
             {other?.isVerified && <CheckCircle2 size={14} color="#34d399" />}
           </View>
           <Text style={styles.headerSub} numberOfLines={1}>
-            {otherTyping
-              ? 'Typing...'
-              : conversation?.context?.title
-                ? `Re: ${conversation.context.title}`
-                : 'Verified Marketplace Partner'}
+            {otherTyping ? 'Typing...' : 'Verified Marketplace Partner'}
           </Text>
         </View>
       </View>
 
+      {/* Linked Context Banner */}
+      {conversation?.context?.title ? (
+        <TouchableOpacity style={styles.contextBanner} onPress={handleContextPress} activeOpacity={0.8}>
+          <View style={styles.contextIconWrap}>
+            <Briefcase size={14} color={NexoraColors.primary} />
+          </View>
+          <Text style={styles.contextText} numberOfLines={1}>
+            {conversation.context.title}
+          </Text>
+          <View style={styles.contextViewPill}>
+            <Text style={styles.contextViewText}>View</Text>
+            <ChevronRight size={12} color={NexoraColors.primary} />
+          </View>
+        </TouchableOpacity>
+      ) : null}
+
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 0}
       >
         {loading ? (
           <View style={styles.centerBox}>
@@ -199,28 +303,57 @@ export default function CustomerChatThreadScreen() {
             keyExtractor={(item) => item._id}
             contentContainerStyle={styles.messagesList}
             onContentSizeChange={() => flatListRef.current?.scrollToEnd({ animated: false })}
-            renderItem={({ item }) => {
+            renderItem={({ item, index }) => {
               const isMine = String(item.sender) === currentUserId;
               const isReadByOther = Boolean(
                 other?._id && item.readBy?.some((r) => String(r) === String(other._id))
               );
+              const dateLabel = getDateLabel(item.createdAt);
+              const prevDateLabel =
+                index > 0 ? getDateLabel(messages[index - 1].createdAt) : null;
+              const showDateDivider = dateLabel !== prevDateLabel;
+              const fullImg = resolveImageUrl(item.imageUrl);
+
               return (
-                <View style={[styles.bubbleRow, isMine ? styles.bubbleRowMine : styles.bubbleRowOther]}>
-                  <View style={[styles.bubble, isMine ? styles.bubbleMine : styles.bubbleOther]}>
-                    <Text style={[styles.bubbleText, isMine ? styles.bubbleTextMine : styles.bubbleTextOther]}>
-                      {item.text}
-                    </Text>
-                    <View style={styles.metaRow}>
-                      <Text style={[styles.timeText, isMine ? styles.timeTextMine : styles.timeTextOther]}>
-                        {formatMessageTime(item.createdAt)}
-                      </Text>
-                      {isMine && (
-                        isReadByOther ? (
-                          <CheckCheck size={13} color="#93c5fd" />
-                        ) : (
-                          <Check size={13} color="rgba(255,255,255,0.65)" />
-                        )
-                      )}
+                <View>
+                  {showDateDivider && (
+                    <View style={styles.dateDividerWrap}>
+                      <View style={styles.dateDividerPill}>
+                        <Text style={styles.dateDividerText}>{dateLabel}</Text>
+                      </View>
+                    </View>
+                  )}
+                  <View style={[styles.bubbleRow, isMine ? styles.bubbleRowMine : styles.bubbleRowOther]}>
+                    {!isMine && (
+                      <View style={styles.msgAvatar}>
+                        <Text style={styles.msgAvatarText}>{displayName.charAt(0).toUpperCase()}</Text>
+                      </View>
+                    )}
+                    <View style={[styles.bubble, isMine ? styles.bubbleMine : styles.bubbleOther]}>
+                      {fullImg ? (
+                        <TouchableOpacity
+                          onPress={() => setPreviewImageUrl(fullImg)}
+                          activeOpacity={0.9}
+                        >
+                          <Image source={{ uri: fullImg }} style={styles.bubbleImage} />
+                        </TouchableOpacity>
+                      ) : null}
+                      {item.text ? (
+                        <Text style={[styles.bubbleText, isMine ? styles.bubbleTextMine : styles.bubbleTextOther]}>
+                          {item.text}
+                        </Text>
+                      ) : null}
+                      <View style={styles.metaRow}>
+                        <Text style={[styles.timeText, isMine ? styles.timeTextMine : styles.timeTextOther]}>
+                          {formatMessageTime(item.createdAt)}
+                        </Text>
+                        {isMine &&
+                          (isReadByOther ? (
+                            <CheckCheck size={13} color="#93c5fd" />
+                          ) : (
+                            <Check size={13} color="rgba(255,255,255,0.65)" />
+                          ))}
+                      </View>
                     </View>
                   </View>
                 </View>
@@ -229,15 +362,45 @@ export default function CustomerChatThreadScreen() {
             ListEmptyComponent={
               <View style={styles.emptyThread}>
                 <Text style={styles.emptyThreadText}>
-                  Send a message to start your conversation with {displayName}.
+                  Send a message or photo to start your conversation with {displayName}.
                 </Text>
               </View>
             }
           />
         )}
 
+        {/* Quick Reply Chips */}
+        <View style={styles.quickReplyBar}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.quickReplyScroll}>
+            {QUICK_REPLIES.map((q) => (
+              <TouchableOpacity
+                key={q}
+                style={styles.quickChip}
+                onPress={() => handleSend(q)}
+                activeOpacity={0.75}
+              >
+                <Text style={styles.quickChipText}>{q}</Text>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+        </View>
+
+        {/* Pending Image Preview */}
+        {pendingImageUri && (
+          <View style={styles.pendingImgBar}>
+            <Image source={{ uri: pendingImageUri }} style={styles.pendingImgThumb} />
+            <Text style={styles.pendingImgLabel}>Photo ready to send</Text>
+            <TouchableOpacity onPress={() => setPendingImageUri(null)} style={styles.pendingImgClose}>
+              <X size={16} color="#475569" />
+            </TouchableOpacity>
+          </View>
+        )}
+
         {/* Composer */}
         <View style={[styles.composerBar, { paddingBottom: Math.max(insets.bottom, 10) }]}>
+          <TouchableOpacity style={styles.attachBtn} onPress={handlePickPhoto} activeOpacity={0.8}>
+            <ImageIcon size={20} color={NexoraColors.primary} />
+          </TouchableOpacity>
           <TextInput
             style={styles.composerInput}
             placeholder="Write a message..."
@@ -248,9 +411,12 @@ export default function CustomerChatThreadScreen() {
             maxLength={2000}
           />
           <TouchableOpacity
-            style={[styles.sendBtn, (!inputText.trim() || sending) && styles.sendBtnDisabled]}
-            onPress={handleSend}
-            disabled={!inputText.trim() || sending}
+            style={[
+              styles.sendBtn,
+              ((!inputText.trim() && !pendingImageUri) || sending) && styles.sendBtnDisabled,
+            ]}
+            onPress={() => handleSend()}
+            disabled={(!inputText.trim() && !pendingImageUri) || sending}
             activeOpacity={0.85}
           >
             {sending ? (
@@ -261,12 +427,27 @@ export default function CustomerChatThreadScreen() {
           </TouchableOpacity>
         </View>
       </KeyboardAvoidingView>
+
+      {/* Fullscreen Photo Viewer */}
+      <Modal visible={Boolean(previewImageUrl)} transparent animationType="fade">
+        <View style={styles.imageModalBackdrop}>
+          <TouchableOpacity
+            style={[styles.imageModalClose, { top: Math.max(insets.top, 20) + 12 }]}
+            onPress={() => setPreviewImageUrl(null)}
+          >
+            <X size={24} color="#ffffff" />
+          </TouchableOpacity>
+          {previewImageUrl && (
+            <Image source={{ uri: previewImageUrl }} style={styles.imageModalFull} resizeMode="contain" />
+          )}
+        </View>
+      </Modal>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f1f5f9' },
+  container: { flex: 1, backgroundColor: '#f8fafc' },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -294,16 +475,66 @@ const styles = StyleSheet.create({
   headerAvatarText: { fontSize: 15, fontWeight: '800', color: '#ffffff' },
   headerName: { fontSize: 16, fontWeight: '800', color: '#ffffff', flexShrink: 1 },
   headerSub: { fontSize: 12, color: '#94a3b8', marginTop: 1 },
+  contextBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#eff6ff',
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderBottomWidth: 1,
+    borderBottomColor: '#dbeafe',
+    gap: 8,
+  },
+  contextIconWrap: {
+    width: 26,
+    height: 26,
+    borderRadius: 8,
+    backgroundColor: '#dbeafe',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  contextText: { flex: 1, fontSize: 12.5, fontWeight: '700', color: '#1e3a8a' },
+  contextViewPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    backgroundColor: '#ffffff',
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: '#bfdbfe',
+  },
+  contextViewText: { fontSize: 11, fontWeight: '700', color: NexoraColors.primary },
   centerBox: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  messagesList: { padding: 14, paddingBottom: 20, gap: 8, flexGrow: 1 },
-  bubbleRow: { flexDirection: 'row', marginVertical: 2 },
+  messagesList: { padding: 14, paddingBottom: 16, gap: 6, flexGrow: 1 },
+  dateDividerWrap: { alignItems: 'center', marginVertical: 10 },
+  dateDividerPill: {
+    backgroundColor: '#e2e8f0',
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  dateDividerText: { fontSize: 11, fontWeight: '700', color: '#475569' },
+  bubbleRow: { flexDirection: 'row', alignItems: 'flex-end', marginVertical: 2, gap: 6 },
   bubbleRowMine: { justifyContent: 'flex-end' },
   bubbleRowOther: { justifyContent: 'flex-start' },
+  msgAvatar: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: '#cbd5e1',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 2,
+  },
+  msgAvatarText: { fontSize: 11, fontWeight: '800', color: '#334155' },
   bubble: {
-    maxWidth: '78%',
+    maxWidth: '76%',
     borderRadius: 16,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
+    paddingHorizontal: 13,
+    paddingVertical: 9,
+    ...Shadows.sm,
   },
   bubbleMine: {
     backgroundColor: NexoraColors.primary,
@@ -314,6 +545,13 @@ const styles = StyleSheet.create({
     borderBottomLeftRadius: 4,
     borderWidth: 1,
     borderColor: '#e2e8f0',
+  },
+  bubbleImage: {
+    width: 210,
+    height: 160,
+    borderRadius: 10,
+    marginBottom: 6,
+    backgroundColor: '#e2e8f0',
   },
   bubbleText: { fontSize: 14.5, lineHeight: 20 },
   bubbleTextMine: { color: '#ffffff' },
@@ -330,28 +568,66 @@ const styles = StyleSheet.create({
   timeTextOther: { color: '#94a3b8' },
   emptyThread: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32 },
   emptyThreadText: { fontSize: 13, color: '#64748b', textAlign: 'center', lineHeight: 19 },
+  quickReplyBar: {
+    backgroundColor: '#ffffff',
+    borderTopWidth: 1,
+    borderTopColor: '#f1f5f9',
+    paddingVertical: 8,
+  },
+  quickReplyScroll: { paddingHorizontal: 12, gap: 8 },
+  quickChip: {
+    backgroundColor: '#eff6ff',
+    borderWidth: 1,
+    borderColor: '#bfdbfe',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
+  },
+  quickChipText: { fontSize: 12, fontWeight: '600', color: NexoraColors.primary },
+  pendingImgBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: '#f1f5f9',
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderTopWidth: 1,
+    borderTopColor: '#e2e8f0',
+  },
+  pendingImgThumb: { width: 44, height: 44, borderRadius: 8 },
+  pendingImgLabel: { flex: 1, fontSize: 12.5, fontWeight: '600', color: '#334155' },
+  pendingImgClose: { padding: 6 },
   composerBar: {
     flexDirection: 'row',
     alignItems: 'flex-end',
     backgroundColor: '#ffffff',
-    paddingHorizontal: 12,
+    paddingHorizontal: 10,
     paddingVertical: 10,
     borderTopWidth: 1,
     borderTopColor: '#e2e8f0',
-    gap: 10,
+    gap: 8,
+  },
+  attachBtn: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: '#eff6ff',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   composerInput: {
     flex: 1,
-    minHeight: 40,
+    minHeight: 42,
     maxHeight: 110,
     backgroundColor: '#f8fafc',
-    borderRadius: 20,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
+    borderRadius: 21,
+    borderWidth: 1,
+    borderColor: '#cbd5e1',
+    paddingHorizontal: 15,
+    paddingTop: 10,
+    paddingBottom: 10,
     fontSize: 14.5,
     color: '#0f172a',
-    borderWidth: 1,
-    borderColor: '#e2e8f0',
   },
   sendBtn: {
     width: 42,
@@ -362,4 +638,17 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   sendBtnDisabled: { backgroundColor: '#94a3b8' },
+  imageModalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.92)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  imageModalClose: {
+    position: 'absolute',
+    right: 20,
+    zIndex: 10,
+    padding: 8,
+  },
+  imageModalFull: { width: '94%', height: '80%' },
 });

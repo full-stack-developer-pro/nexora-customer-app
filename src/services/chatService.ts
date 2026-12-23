@@ -36,6 +36,7 @@ export interface ChatMessage {
   conversation: string;
   sender: string;
   text: string;
+  imageUrl?: string;
   readBy: string[];
   createdAt: string;
 }
@@ -76,7 +77,30 @@ export const chatService = {
     };
   },
 
-  sendMessage: async (conversationId: string, text: string): Promise<ChatMessage> => {
+  sendMessage: async (
+    conversationId: string,
+    text: string,
+    imageUri?: string
+  ): Promise<ChatMessage> => {
+    if (imageUri) {
+      const formData = new FormData();
+      const filename = imageUri.split('/').pop() || `chat_${Date.now()}.jpg`;
+      const ext = filename.split('.').pop()?.toLowerCase() || 'jpg';
+      const mimeType = ext === 'png' ? 'image/png' : 'image/jpeg';
+      formData.append('image', {
+        uri: imageUri,
+        name: filename,
+        type: mimeType,
+      } as any);
+      if (text) formData.append('text', text);
+      const res: any = await apiClient.post(
+        `/chat/conversations/${conversationId}/messages`,
+        formData,
+        { headers: { 'Content-Type': 'multipart/form-data' } }
+      );
+      const data = res?.data || res;
+      return data?.message;
+    }
     const res: any = await apiClient.post(`/chat/conversations/${conversationId}/messages`, { text });
     const data = res?.data || res;
     return data?.message;
